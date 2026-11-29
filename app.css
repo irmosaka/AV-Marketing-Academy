@@ -588,3 +588,6 @@ button, input, select, textarea { font: inherit; }
 .dashboard-widget-metric p,.dashboard-widget-note p{margin:0;color:var(--muted);font-size:13px;line-height:1.8}
 .dashboard-widget-note b{display:block;margin-bottom:8px}
 @media(max-width:560px){.widget-editor-fields,.dashboard-widget-grid{grid-template-columns:1fr}.dashboard-widget-toolbar{align-items:flex-start;flex-direction:column}}
+
+/* Knowledge article visuals */
+.reader-figure{margin:22px 0 26px;padding:10px;background:linear-gradient(145deg,#101a2b,#243b5e);border-radius:16px;overflow:hidden}.reader-figure img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;border-radius:10px}.reader-figure figcaption{color:#c7d5ea;text-align:center;font-size:10px;line-height:1.8;padding:9px 8px 2px}.reader-content{overflow-wrap:anywhere}.reader-content table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse}.reader-content td,.reader-content th{padding:8px;border:1px solid #dce4ef;min-width:90px}
