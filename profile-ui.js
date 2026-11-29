@@ -16,35 +16,14 @@
     { id: "avatar-12", face: "👩🏻‍🦰", label: "زن ۶" }
   ];
 
-  const config = window.SUPABASE_CONFIG || {};
-  const ready = !!(
-    window.supabase &&
-    config.url &&
-    config.anonKey
-  );
-
-  if (!ready) {
-    console.error("Profile UI: Supabase configuration not found.");
-    return;
-  }
-
-  const client = window.supabase.createClient(
-    config.url,
-    config.anonKey,
-    {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true
-      }
-    }
-  );
+  const client = window.avSupabaseClient || null;
 
   let currentUser = null;
   let preferences = {
     avatar_id: "avatar-01",
     theme: "dark"
   };
+  let savedPreferences = { ...preferences };
 
   const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -88,10 +67,31 @@
   }
 
   async function loadPreferences() {
+    if (!client) {
+      currentUser = null;
+      preferences = {
+        avatar_id: localStorage.getItem("av-academy-avatar") || "avatar-01",
+        theme: localStorage.getItem("av-academy-theme") || "dark"
+      };
+      savedPreferences = { ...preferences };
+      applyTheme(preferences.theme);
+      applyAvatar(preferences.avatar_id);
+      return;
+    }
+
     const { data: sessionData } = await client.auth.getSession();
     currentUser = sessionData?.session?.user || null;
 
-    if (!currentUser) return;
+    if (!currentUser) {
+      preferences = {
+        avatar_id: localStorage.getItem("av-academy-avatar") || "avatar-01",
+        theme: localStorage.getItem("av-academy-theme") || "dark"
+      };
+      savedPreferences = { ...preferences };
+      applyTheme(preferences.theme);
+      applyAvatar(preferences.avatar_id);
+      return;
+    }
 
     const { data, error } = await client.rpc("get_my_preferences");
 
@@ -106,15 +106,20 @@
       avatar_id: data?.avatar_id || "avatar-01",
       theme: data?.theme || "dark"
     };
+    savedPreferences = { ...preferences };
+    localStorage.setItem("av-academy-avatar", preferences.avatar_id);
 
     applyTheme(preferences.theme);
     applyAvatar(preferences.avatar_id);
   }
 
   async function savePreferences() {
-    if (!currentUser) {
-      toast("برای ذخیره تنظیمات ابتدا وارد پرتال شوید.", true);
-      return false;
+    if (!client || !currentUser) {
+      localStorage.setItem("av-academy-avatar", preferences.avatar_id);
+      localStorage.setItem("av-academy-theme", preferences.theme);
+      savedPreferences = { ...preferences };
+      toast("تنظیمات روی همین دستگاه ذخیره شد. برای همگام‌سازی بین دستگاه‌ها وارد حساب شوید.");
+      return true;
     }
 
     const { error } = await client.rpc("set_my_preferences", {
@@ -128,6 +133,8 @@
       return false;
     }
 
+    savedPreferences = { ...preferences };
+    localStorage.setItem("av-academy-avatar", preferences.avatar_id);
     toast("تنظیمات پروفایل ذخیره شد.");
     return true;
   }
@@ -203,6 +210,9 @@
         event.target.closest(".profile-close") ||
         event.target.closest(".profile-cancel")
       ) {
+        preferences = { ...savedPreferences };
+        applyTheme(preferences.theme);
+        applyAvatar(preferences.avatar_id);
         closeProfileModal();
       }
 
@@ -276,6 +286,11 @@
       applyAvatar(preferences.avatar_id);
       applyTheme(preferences.theme);
       closeProfileModal();
+    } else {
+      preferences = { ...savedPreferences };
+      applyAvatar(preferences.avatar_id);
+      applyTheme(preferences.theme);
+      openProfileModal();
     }
   }
 
@@ -402,6 +417,10 @@
 
   // تم تاریک را از همان ابتدا اعمال کن تا صفحه لحظه‌ای روشن نشود.
   applyTheme(localStorage.getItem("av-academy-theme") || "dark");
+  window.avProfileUiRefresh = async () => {
+    await loadPreferences();
+    applyAvatar(preferences.avatar_id);
+  };
 
   document.addEventListener("DOMContentLoaded", async () => {
     bindProfileButton();
@@ -414,14 +433,17 @@
 
   // اگر کاربر خارج شود، تنظیمات محلی پاک نمی‌شوند؛
   // ولی پس از ورود مجدد از دیتابیس خوانده خواهند شد.
-  client.auth.onAuthStateChange((_event, session) => {
-  currentUser = session?.user || null;
-
-  if (currentUser) {
-    setTimeout(() => {
-      loadPreferences().then(() => {
+  if (client) {
+    client.auth.onAuthStateChange((_event, session) => {
+      currentUser = session?.user || null;
+      if (currentUser) {
+        setTimeout(() => {
+          loadPreferences().then(() => applyAvatar(preferences.avatar_id));
+        }, 0);
+      } else {
+        preferences.avatar_id = "avatar-01";
         applyAvatar(preferences.avatar_id);
-      });
-    }, 0);
+      }
+    });
   }
-});
+})();

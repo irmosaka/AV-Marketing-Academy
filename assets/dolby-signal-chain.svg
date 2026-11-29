@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" role="img" aria-labelledby="t d">
+<title id="t">زنجیره تجربه Dolby در تلویزیون و صوت</title><desc id="d">مسیر محتوای Dolby Vision از منبع تا پنل و مسیر Dolby Atmos از منبع تا دیکودر و سیستم بلندگو.</desc>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101a2b"/><stop offset="1" stop-color="#263c5c"/></linearGradient><linearGradient id="v" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#7258d9"/><stop offset="1" stop-color="#a18af2"/></linearGradient><linearGradient id="a" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#168b91"/><stop offset="1" stop-color="#54c2b8"/></linearGradient></defs>
+<rect width="1200" height="620" rx="28" fill="url(#bg)"/><text x="1110" y="62" fill="#b8c9e4" font-family="Vazirmatn,Arial" font-size="19" text-anchor="end">یک لوگو کافی نیست؛ کل زنجیره باید سازگار باشد</text>
+<g font-family="Vazirmatn,Arial" text-anchor="middle">
+<text x="1090" y="132" fill="#d9d0ff" font-size="24" font-weight="700">تصویر · Dolby Vision</text>
+<rect x="830" y="160" width="260" height="90" rx="15" fill="url(#v)"/><text x="960" y="196" fill="white" font-size="20" font-weight="700">منبع و محتوا</text><text x="960" y="224" fill="#f0ebff" font-size="14">استریم / دیسک / HDMI</text>
+<path d="M820 205h-42" stroke="#c4b5fd" stroke-width="4"/><path d="m789 195-12 10 12 10" fill="none" stroke="#c4b5fd" stroke-width="4"/>
+<rect x="510" y="160" width="260" height="90" rx="15" fill="#f0edff"/><text x="640" y="196" fill="#372b65" font-size="20" font-weight="700">دیکودر و پردازش</text><text x="640" y="224" fill="#746a9c" font-size="14">متادیتای پویا · Tone Mapping</text>
+<path d="M500 205h-42" stroke="#c4b5fd" stroke-width="4"/><path d="m469 195-12 10 12 10" fill="none" stroke="#c4b5fd" stroke-width="4"/>
+<rect x="190" y="160" width="260" height="90" rx="15" fill="#fff"/><text x="320" y="196" fill="#372b65" font-size="20" font-weight="700">نمایشگر</text><text x="320" y="224" fill="#746a9c" font-size="14">پنل · روشنایی · رنگ · کنتراست</text>
+<text x="1090" y="345" fill="#a7eee6" font-size="24" font-weight="700">صوت · Dolby Atmos</text>
+<rect x="830" y="375" width="260" height="90" rx="15" fill="url(#a)"/><text x="960" y="411" fill="white" font-size="20" font-weight="700">منبع و ترک صوتی</text><text x="960" y="439" fill="#e5fffb" font-size="14">DD+ / TrueHD / MAT</text>
+<path d="M820 420h-42" stroke="#7ee4d7" stroke-width="4"/><path d="m789 410-12 10 12 10" fill="none" stroke="#7ee4d7" stroke-width="4"/>
+<rect x="510" y="375" width="260" height="90" rx="15" fill="#e7fbf8"/><text x="640" y="411" fill="#164e4b" font-size="20" font-weight="700">دیکودر و رندرر</text><text x="640" y="439" fill="#56817d" font-size="14">اشیا · متادیتای مکانی · چینش بلندگو</text>
+<path d="M500 420h-42" stroke="#7ee4d7" stroke-width="4"/><path d="m469 410-12 10 12 10" fill="none" stroke="#7ee4d7" stroke-width="4"/>
+<rect x="190" y="375" width="260" height="90" rx="15" fill="#fff"/><text x="320" y="411" fill="#164e4b" font-size="20" font-weight="700">سیستم پخش</text><text x="320" y="439" fill="#56817d" font-size="14">تلویزیون / ساندبار / AVR</text>
+<rect x="190" y="515" width="900" height="52" rx="12" fill="#172c47" stroke="#4c6382"/><text x="640" y="548" fill="#c8d7ed" font-size="16">کنترل حیاتی: پشتیبانی فرمت + مسیر انتقال + تنظیمات + سخت‌افزار واقعی</text>
+</g><text x="1090" y="596" fill="#91a8c9" font-family="Arial" font-size="12" text-anchor="end">AV INTELLIGENCE · PRODUCT KNOWLEDGE</text></svg>
