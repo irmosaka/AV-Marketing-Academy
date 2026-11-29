@@ -452,6 +452,8 @@ body[data-theme="dark"] .welcome-banner {
   background: #8d343c;
 }
 
+.article-print-btn{margin-inline-start:auto;padding:7px 12px;border:1px solid rgba(120,150,190,.35);border-radius:9px;background:#edf3fb;color:#24436f;font:inherit;font-size:12px;cursor:pointer}
+
 /* Print: article-only layout with a persistent internal watermark */
 @page { size: A4; margin: 18mm 16mm 20mm; }
 @media print {
