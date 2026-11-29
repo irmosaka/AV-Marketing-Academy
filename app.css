@@ -591,3 +591,5 @@ button, input, select, textarea { font: inherit; }
 
 /* Knowledge article visuals */
 .reader-figure{margin:22px 0 26px;padding:10px;background:linear-gradient(145deg,#101a2b,#243b5e);border-radius:16px;overflow:hidden}.reader-figure img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;border-radius:10px}.reader-figure figcaption{color:#c7d5ea;text-align:center;font-size:10px;line-height:1.8;padding:9px 8px 2px}.reader-content{overflow-wrap:anywhere}.reader-content table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse}.reader-content td,.reader-content th{padding:8px;border:1px solid #dce4ef;min-width:90px}
+
+.reader-table-wrap{max-width:100%;overflow-x:auto;margin:18px 0;border:1px solid #dce4ef;border-radius:10px}.reader-content table{width:100%;border-collapse:collapse;min-width:520px;font-size:11px}.reader-content th{background:#edf3fb;color:#263e60;font-weight:700}.reader-content td,.reader-content th{padding:10px;border-bottom:1px solid #e5ebf3;text-align:right;vertical-align:top}.reader-content tr:last-child td{border-bottom:0}
