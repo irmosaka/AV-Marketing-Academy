@@ -1,6 +1,7 @@
 (()=>{"use strict";
 const cfg=window.SUPABASE_CONFIG||{};const ready=!!(window.supabase&&cfg.url&&cfg.anonKey&&!cfg.url.includes("YOUR-")&&!cfg.anonKey.includes("YOUR_"));
-const client=ready?window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;\nwindow.avSupabaseClient=client;
+const client=ready?window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+window.avSupabaseClient=client;
 const $=id=>document.getElementById(id);let user=null,profile=null,articles=[],dashboards=[],documents=[],toastTimer,recoveryReady=false;
 const categories={tv:"تلویزیون و نمایشگر",audio:"صوت و آکوستیک",smart:"اکوسیستم هوشمند",product:"مدیریت محصول",marketing:"بازاریابی و برند",sales:"فروش و خرده‌فروشی",market:"هوشمندی بازار",competitor:"دانشنامه رقبا"};
 function toast(s){const el=$("toast");el.textContent=s;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3200)}
