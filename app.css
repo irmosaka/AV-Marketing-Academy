@@ -686,3 +686,7 @@ button, input, select, textarea { font: inherit; }
  .reader-chart-row{grid-template-columns:minmax(70px,1fr) 2fr auto;gap:7px;font-size:11px}
  .reader-content table{min-width:480px}
 }
+
+
+/* Admin command center */
+.admin-overview{margin:18px 0;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--white)}.admin-overview-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.admin-overview-head b,.admin-overview-head small{display:block}.admin-overview-head small{margin-top:4px;color:var(--muted);font-size:12px}.admin-overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.admin-overview-grid article{min-width:0;padding:16px;border:1px solid var(--line);border-radius:12px;background:rgba(120,140,170,.06)}.admin-overview-grid small,.admin-overview-grid span{display:block;color:var(--muted);font-size:12px}.admin-overview-grid strong{display:block;margin:8px 0;font-size:28px;color:var(--blue2)}.admin-governance-note{margin:14px 0;padding:15px 18px;border-right:3px solid var(--blue2);border-radius:10px;background:rgba(49,91,145,.07)}.admin-governance-note p{margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.9}@media(max-width:700px){.admin-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:420px){.admin-overview-grid article{padding:12px}.admin-overview-grid strong{font-size:23px}}
