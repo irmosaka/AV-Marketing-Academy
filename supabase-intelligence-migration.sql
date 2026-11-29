@@ -72,6 +72,7 @@ create table if not exists public.datasets (
  schema_json jsonb not null default '{}'::jsonb,
  current_version integer not null default 0,
  status text not null default 'draft' check (status in ('draft','active','archived')),
+ confidentiality text not null default 'internal' check (confidentiality in ('internal','restricted')),
  owner_id uuid references public.profiles(id) on delete set null,
  created_at timestamptz not null default now(),
  updated_at timestamptz not null default now()
