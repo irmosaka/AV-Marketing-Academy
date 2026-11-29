@@ -23,6 +23,7 @@
     avatar_id: "avatar-01",
     theme: "dark"
   };
+  let savedPreferences = { ...preferences };
 
   const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -68,7 +69,12 @@
   async function loadPreferences() {
     if (!client) {
       currentUser = null;
-      applyTheme(localStorage.getItem("av-academy-theme") || "dark");
+      preferences = {
+        avatar_id: localStorage.getItem("av-academy-avatar") || "avatar-01",
+        theme: localStorage.getItem("av-academy-theme") || "dark"
+      };
+      savedPreferences = { ...preferences };
+      applyTheme(preferences.theme);
       applyAvatar(preferences.avatar_id);
       return;
     }
@@ -77,7 +83,12 @@
     currentUser = sessionData?.session?.user || null;
 
     if (!currentUser) {
-      applyTheme(localStorage.getItem("av-academy-theme") || "dark");
+      preferences = {
+        avatar_id: localStorage.getItem("av-academy-avatar") || "avatar-01",
+        theme: localStorage.getItem("av-academy-theme") || "dark"
+      };
+      savedPreferences = { ...preferences };
+      applyTheme(preferences.theme);
       applyAvatar(preferences.avatar_id);
       return;
     }
@@ -95,6 +106,8 @@
       avatar_id: data?.avatar_id || "avatar-01",
       theme: data?.theme || "dark"
     };
+    savedPreferences = { ...preferences };
+    localStorage.setItem("av-academy-avatar", preferences.avatar_id);
 
     applyTheme(preferences.theme);
     applyAvatar(preferences.avatar_id);
@@ -102,8 +115,11 @@
 
   async function savePreferences() {
     if (!client || !currentUser) {
-      toast("تنظیمات ظاهری فقط روی همین دستگاه اعمال شد؛ برای ذخیره در حساب، اتصال و ورود لازم است.", true);
-      return false;
+      localStorage.setItem("av-academy-avatar", preferences.avatar_id);
+      localStorage.setItem("av-academy-theme", preferences.theme);
+      savedPreferences = { ...preferences };
+      toast("تنظیمات روی همین دستگاه ذخیره شد. برای همگام‌سازی بین دستگاه‌ها وارد حساب شوید.");
+      return true;
     }
 
     const { error } = await client.rpc("set_my_preferences", {
@@ -117,6 +133,8 @@
       return false;
     }
 
+    savedPreferences = { ...preferences };
+    localStorage.setItem("av-academy-avatar", preferences.avatar_id);
     toast("تنظیمات پروفایل ذخیره شد.");
     return true;
   }
@@ -192,6 +210,9 @@
         event.target.closest(".profile-close") ||
         event.target.closest(".profile-cancel")
       ) {
+        preferences = { ...savedPreferences };
+        applyTheme(preferences.theme);
+        applyAvatar(preferences.avatar_id);
         closeProfileModal();
       }
 
@@ -265,6 +286,11 @@
       applyAvatar(preferences.avatar_id);
       applyTheme(preferences.theme);
       closeProfileModal();
+    } else {
+      preferences = { ...savedPreferences };
+      applyAvatar(preferences.avatar_id);
+      applyTheme(preferences.theme);
+      openProfileModal();
     }
   }
 
