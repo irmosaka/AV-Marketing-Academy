@@ -452,31 +452,43 @@ body[data-theme="dark"] .welcome-banner {
   background: #8d343c;
 }
 
-/* Print */
+.article-print-btn{margin-inline-start:auto;padding:7px 12px;border:1px solid rgba(120,150,190,.35);border-radius:9px;background:#edf3fb;color:#24436f;font:inherit;font-size:12px;cursor:pointer}
+
+/* Print: article-only layout with a persistent internal watermark */
+@page { size: A4; margin: 18mm 16mm 20mm; }
 @media print {
-  body * {
-    visibility: hidden !important;
+  html, body { background: #fff !important; }
+  body * { visibility: hidden !important; }
+  #modalRoot, #modalRoot .modal-card, .article-reader,
+  .article-reader * { visibility: visible !important; }
+  #modalRoot {
+    position: static !important; display: block !important;
+    inset: auto !important; padding: 0 !important; margin: 0 !important;
+    overflow: visible !important; background: transparent !important;
   }
-
-  .article-reader,
-  .article-reader * {
-    visibility: visible !important;
+  #modalRoot .modal-card {
+    position: static !important; width: 100% !important; max-width: none !important;
+    max-height: none !important; overflow: visible !important; padding: 0 !important;
+    margin: 0 !important; border: 0 !important; border-radius: 0 !important;
+    box-shadow: none !important; background: #fff !important;
   }
-
   .article-reader {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    color: #18243a !important;
-    background: white !important;
+    position: relative !important; width: 100% !important; overflow: visible !important;
+    color: #18243a !important; background: #fff !important;
     font-family: Vazirmatn, Arial, sans-serif !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
-
-  .article-print-btn,
-  .modal-head,
-  .modal-close {
-    display: none !important;
+  .article-reader::after {
+    content: "AV INTELLIGENCE  •  INTERNAL USE ONLY";
+    position: fixed; inset: 0; z-index: 99999; pointer-events: none;
+    display: grid; place-items: center; white-space: nowrap;
+    color: rgba(36, 67, 112, .14); font-size: 24pt; font-weight: 800;
+    letter-spacing: 2px; transform: rotate(-32deg);
   }
+  .article-print-btn, .modal-head, .modal-close, .modal-actions { display: none !important; }
+  .reader-content { overflow: visible !important; }
+  .reader-content table { display: table !important; min-width: 0 !important; }
+  a { color: #18243a !important; text-decoration: none !important; }
 }
 
 @media(max-width:560px) {
