@@ -617,3 +617,13 @@ button, input, select, textarea { font: inherit; }
 .reader-chart-track{height:13px;border-radius:20px;background:#e4eaf2;overflow:hidden}
 .reader-chart-track i{display:block;height:100%;border-radius:20px;background:#315b91}
 @media print{.reader-chart,.reader-figure,.reader-table-wrap{break-inside:avoid;page-break-inside:avoid}.article-reader h2:first-of-type{margin-top:0}}
+
+
+/* In-portal article CMS */
+.cms-form-head{margin-bottom:14px}.cms-form-head p{margin:8px 0;color:var(--muted);font-size:13px;line-height:1.8}
+#articleForm{display:grid;gap:9px}
+#articleForm .article-editor-tools{margin:4px 0}
+#articleForm textarea[name="content_md"]{min-height:300px;line-height:1.9;direction:rtl}
+#articleForm .modal-actions{display:flex;gap:10px;flex-wrap:wrap}
+.article-reader .modal-actions{display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:560px){#articleForm textarea[name="content_md"]{min-height:240px}}
