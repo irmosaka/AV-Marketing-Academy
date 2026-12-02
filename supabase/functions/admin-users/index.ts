@@ -114,21 +114,13 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === "invite") {
-      const displayName = typeof body.display_name === "string" ? body.display_name.trim() : "";
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-      const role = typeof body.role === "string" ? body.role : "";
-
-      if (displayName.length < 2 || displayName.length > 120) {
-        return jsonResponse({ error: "نام باید بین ۲ تا ۱۲۰ نویسه باشد." }, 400, origin);
-      }
       if (!isValidEmail(email)) {
         return jsonResponse({ error: "ایمیل معتبر وارد کنید." }, 400, origin);
       }
-      if (!allowedRoles.has(role)) {
-        return jsonResponse({ error: "نقش انتخاب‌شده معتبر نیست." }, 400, origin);
-      }
 
-      // Invite flow: the recipient creates their own password from the email link.
+      // The portal collects only an email. New invitees always start with learner access.
+      const displayName = email.split("@")[0].replace(/[._-]+/g, " ").trim().slice(0, 120) || "کاربر جدید";
       const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
         email,
         {
@@ -146,15 +138,15 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: "حساب کاربر ایجاد شد اما پاسخ دعوت‌نامه کامل نبود؛ فهرست کاربران را بررسی کنید." }, 502, origin);
       }
 
-      // The auth trigger may create a learner profile. Upsert makes the requested role deterministic.
+      // The auth trigger may create a learner profile. Upsert ensures the default role.
       const { error: upsertError } = await adminClient.from("profiles").upsert({
         id: inviteData.user.id,
         display_name: displayName,
-        role,
+        role: "learner",
       }, { onConflict: "id" });
       if (upsertError) {
         return jsonResponse({
-          error: "حساب ایجاد شد، اما ثبت نقش در پروفایل کامل نشد. مدیر باید پروفایل را بررسی کند.",
+          error: "دعوت‌نامه ارسال شد، اما ثبت پروفایل کامل نشد. مدیر باید پروفایل را بررسی کند.",
           user_created: true,
           user_id: inviteData.user.id,
         }, 500, origin);
@@ -164,7 +156,7 @@ Deno.serve(async (req) => {
         success: true,
         user_id: inviteData.user.id,
         email,
-        role,
+        role: "learner",
       }, 200, origin);
     }
 
