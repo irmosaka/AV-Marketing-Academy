@@ -1,0 +1,43 @@
+name: React migration build
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "vite.config.js"
+      - "migration/**"
+      - ".github/workflows/react-migration-build.yml"
+  push:
+    branches: ["feature/react-glisse-migration"]
+    paths:
+      - "package.json"
+      - "vite.config.js"
+      - "migration/**"
+      - ".github/workflows/react-migration-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install dependencies
+        run: npm install
+      - name: Build React migration
+        run: npm run build
+      - name: Upload isolated preview artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: av-intelligence-react-preview
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
