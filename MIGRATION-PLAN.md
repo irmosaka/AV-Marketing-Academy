@@ -1,29 +1,22 @@
 # AV Intelligence — React / Glisse migration
 
-## Safety boundary
-The existing production application remains the source of truth while the React implementation is built and verified. This migration preview is isolated under `migration/`; it does not replace the current `index.html`, `app.js`, `app.css`, Supabase configuration, schema, or Edge Functions.
+## Delivered in this branch
+- React 19 + Vite + Glisse 1.0.2 with Persian RTL interface and responsive dark cobalt design.
+- Supabase browser client using the existing public publishable key; no service-role key is exposed.
+- Existing authentication flow: password login, persistent session, password recovery and password update.
+- Existing profiles role model: admin, instructor, learner.
+- Knowledge base: article list, search/category filters, Markdown/GFM reader, create/edit draft, submit for review and admin publish.
+- Business dashboards: published dashboards, restricted visibility, admin dashboard creation.
+- Document center: upload to existing storage bucket and signed-link download.
+- Admin user management through the existing protected admin-users Edge Function: list, invite and role updates.
+- GitHub Actions build validation and a Pages deployment workflow.
 
-## Phase 1 — UI foundation
-- Add React 19, Vite, and Glisse.
-- Establish the Persian RTL shell, typography, dark cobalt palette, sidebar, toolbar, search, topic filters, and glass surfaces.
-- Build output is isolated to `dist/`; it is not wired to the current GitHub Pages deployment yet.
+## Data and security boundaries
+- No database schema changes or destructive data operations.
+- Existing articles, users, profiles, dashboards, documents, storage buckets and Edge Functions remain in place.
+- Browser uses only the public Supabase key. Admin actions continue through the server-side Edge Function.
+- Existing production root files are retained as rollback source until the React deployment is confirmed.
 
-## Phase 2 — data and authentication
-- Port the existing Supabase client initialization and auth/session lifecycle.
-- Preserve the current profiles role model (admin, instructor, learner), row-level security assumptions, password recovery, and invitation flow.
-- Never expose service-role credentials in browser code.
-
-## Phase 3 — feature parity
-- Port articles, article authoring/review/publishing, dashboards, documents, profile settings, and admin user management.
-- Preserve the current database schema and content. No destructive database migration is part of this UI migration.
-
-## Phase 4 — verification and cutover
-- Verify sign-in, password recovery, invite acceptance, admin permissions, article CRUD/status transitions, dashboard visibility, document downloads, RTL, keyboard access, responsive layouts, and browser console/network errors.
-- Only after parity checks pass should GitHub Pages be switched to the React build. Keep the legacy implementation available for rollback until the new deployment is confirmed.
-
-## Glisse implementation notes
-- Use Glisse components for controls and navigation before hand-rolling equivalents.
-- Glass surfaces need meaningful backdrops; do not put every content block behind blur.
-- Use the documented value callbacks (`onValueChange`, `onCheckedChange`, `onOpenChange`).
-- Keep article reading surfaces mostly opaque for readability.
-- Set `dir="rtl"`; Glisse follows writing direction.
+## Release
+- The React build is emitted to dist/ with the GitHub Pages base path /AV-Marketing-Academy/.
+- Deployment is automated from main after merge. The legacy root implementation remains in the repository for rollback.
