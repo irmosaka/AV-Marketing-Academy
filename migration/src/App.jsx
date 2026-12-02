@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   Button, Glass, SearchField, SidebarProvider, Sidebar, SidebarHeader, SidebarContent,
   SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarGroupContent, SidebarMenu,
@@ -27,12 +29,13 @@ function Auth({ onSignedIn }) {
   const [mode,setMode]=useState("login"), [email,setEmail]=useState(""), [password,setPassword]=useState("");
   const [confirm,setConfirm]=useState(""), [message,setMessage]=useState(""), [busy,setBusy]=useState(false);
   useEffect(()=>{ if(!supabase){setMessage("تنظیمات اتصال پایگاه داده در دسترس نیست.");return;}
-    if(location.hash.includes("type=recovery") || new URLSearchParams(location.search).has("code")) setMode("recovery");
+    const recovering=location.hash.includes("type=recovery") || new URLSearchParams(location.search).has("code");
+    if(recovering) setMode("recovery");
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
       if(event==="PASSWORD_RECOVERY") setMode("recovery");
-      if(event==="SIGNED_IN" && session?.user && mode!=="recovery") onSignedIn(session.user);
+      if(event==="SIGNED_IN" && session?.user && !recovering) onSignedIn(session.user);
     });
-    supabase.auth.getSession().then(({data})=>{if(data.session && mode!=="recovery")onSignedIn(data.session.user)});
+    supabase.auth.getSession().then(({data})=>{if(data.session && !recovering)onSignedIn(data.session.user)});
     return ()=>subscription.unsubscribe();
   },[]);
   const submit=async e=>{
@@ -124,7 +127,7 @@ function App() {
   if(!user)return <Auth onSignedIn={setUser}/>;
   const navClick=async key=>{setActive(key);setQuery("");if(key==="admin"&&isAdmin){try{await loadUsers()}catch(e){notify(e.message)}}};
   const editorModal=(article=null)=><ArticleEditor article={article} onSave={saveArticle} onClose={()=>setModal(null)}/>;
-  const articleReader=a=><div className="reader"><span className="topic-tag">{categories[a.category]||a.category}</span><h2>{a.title}</h2><p className="muted">{a.summary}</p><div className="reader-content">{a.content_md||"محتوایی ثبت نشده است."}</div><div className="muted">آخرین به‌روزرسانی: {faDate(a.updated_at)}</div><div className="actions">
+  const articleReader=a=><div className="reader"><span className="topic-tag">{categories[a.category]||a.category}</span><h2>{a.title}</h2><p className="muted">{a.summary}</p><div className="reader-content"><ReactMarkdown remarkPlugins={[remarkGfm]}>{a.content_md||"محتوایی ثبت نشده است."}</ReactMarkdown></div><div className="muted">آخرین به‌روزرسانی: {faDate(a.updated_at)}</div><div className="actions">
     {isStaff&&(isAdmin||a.author_id===user.id)&&<Button onClick={()=>setModal({type:"edit",item:a})}>ویرایش</Button>}
     {isAdmin&&a.status!=="published"&&<Button variant="filled" onClick={()=>statusArticle(a,"published")}>انتشار</Button>}
     {!isAdmin&&role==="instructor"&&a.author_id===user.id&&a.status==="draft"&&<Button variant="filled" onClick={()=>statusArticle(a,"review")}>ارسال برای بازبینی</Button>}
