@@ -70,7 +70,22 @@ Deno.serve(async (req) => {
       .eq("id", callerData.user.id)
       .maybeSingle();
 
-    if (profileError || callerProfile?.role !== "admin") {
+    if (profileError) {
+      console.error("Admin profile lookup failed:", {
+        code: profileError.code,
+        message: profileError.message,
+        details: profileError.details,
+        hint: profileError.hint,
+        userId: callerData.user.id,
+      });
+      return jsonResponse({ error: "خطا در خواندن سطح دسترسی مدیر؛ جزئیات در لاگ تابع ثبت شده است." }, 500, origin);
+    }
+
+    if (callerProfile?.role !== "admin") {
+      console.warn("Admin access denied:", {
+        userId: callerData.user.id,
+        role: callerProfile?.role ?? null,
+      });
       return jsonResponse({ error: "Administrator access required." }, 403, origin);
     }
 
