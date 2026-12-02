@@ -77,7 +77,7 @@ function App() {
       if(pe)throw pe;if(ae)throw ae;
       setProfile(p||{display_name:u.email?.split("@")[0],role:"learner"});
       setArticles((a||[]).filter(x=>["admin","instructor"].includes(p?.role)||x.status==="published"));
-      if(de){console.warn(de.message);setDashboards([])}else setDashboards((d||[]).filter(x=>p?.role==="admin"||x.is_published));
+      if(de){console.warn(de.message);setDashboards([])}else setDashboards((d||[]).filter(x=>(p?.role==="admin"||x.is_published)&&(p?.role==="admin"||x.confidentiality!=="restricted")));
       if(de2)console.warn(de2.message);setDocuments(docs||[]);
     }catch(e){setError(e.message||"بارگذاری اطلاعات ناموفق بود.");}
     finally{setLoading(false)}
@@ -128,7 +128,7 @@ function App() {
   const navClick=async key=>{setActive(key);setQuery("");if(key==="admin"&&isAdmin){try{await loadUsers()}catch(e){notify(e.message)}}};
   const editorModal=(article=null)=><ArticleEditor article={article} onSave={saveArticle} onClose={()=>setModal(null)}/>;
   const articleReader=a=><div className="reader"><span className="topic-tag">{categories[a.category]||a.category}</span><h2>{a.title}</h2><p className="muted">{a.summary}</p><div className="reader-content"><ReactMarkdown remarkPlugins={[remarkGfm]}>{a.content_md||"محتوایی ثبت نشده است."}</ReactMarkdown></div><div className="muted">آخرین به‌روزرسانی: {faDate(a.updated_at)}</div><div className="actions">
-    {isStaff&&(isAdmin||a.author_id===user.id)&&<Button onClick={()=>setModal({type:"edit",item:a})}>ویرایش</Button>}
+    {isStaff&&(isAdmin||(a.author_id===user.id&&["draft","review"].includes(a.status)))&&<Button onClick={()=>setModal({type:"edit",item:a})}>ویرایش</Button>}
     {isAdmin&&a.status!=="published"&&<Button variant="filled" onClick={()=>statusArticle(a,"published")}>انتشار</Button>}
     {!isAdmin&&role==="instructor"&&a.author_id===user.id&&a.status==="draft"&&<Button variant="filled" onClick={()=>statusArticle(a,"review")}>ارسال برای بازبینی</Button>}
   </div></div>;
