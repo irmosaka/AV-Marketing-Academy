@@ -25,6 +25,7 @@ const allowedRoles = new Set(["learner", "instructor", "admin"]);
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin") ?? "";
+  let stage = "request";
 
   if (req.method === "OPTIONS") {
     if (!ALLOWED_ORIGINS.has(origin)) return new Response("Origin not allowed", { status: 403 });
@@ -40,23 +41,37 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Method not allowed." }, 405, origin);
   }
   if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
+    console.error("admin-users configuration error:", {
+      stage: "configuration",
+      hasSupabaseUrl: Boolean(SUPABASE_URL),
+      hasServiceRoleKey: Boolean(SERVICE_ROLE_KEY),
+    });
     return jsonResponse({ error: "Server function is not configured." }, 500, origin);
   }
 
   try {
+    stage = "authentication";
     const authorization = req.headers.get("Authorization") ?? "";
     const token = authorization.replace(/^Bearer\s+/i, "").trim();
     if (!token) return jsonResponse({ error: "Authentication required." }, 401, origin);
 
     // Verify the caller's JWT with Supabase Auth; never trust a role sent by the browser.
     const publicApiKey = Deno.env.get("SUPABASE_ANON_KEY") ?? req.headers.get("apikey") ?? "";
-    if (!publicApiKey) return jsonResponse({ error: "Public API configuration is missing." }, 500, origin);
+    if (!publicApiKey) {
+      console.error("admin-users configuration error:", { stage: "public_api_key", hasAnonKey: false });
+      return jsonResponse({ error: "Public API configuration is missing." }, 500, origin);
+    }
     const callerClient = createClient(SUPABASE_URL, publicApiKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: callerData, error: callerError } = await callerClient.auth.getUser(token);
     if (callerError || !callerData.user) {
+      console.warn("admin-users authentication rejected:", {
+        stage,
+        code: callerError?.code ?? null,
+        message: callerError?.message ?? "No user returned",
+      });
       return jsonResponse({ error: "Invalid or expired session." }, 401, origin);
     }
 
@@ -64,6 +79,7 @@ Deno.serve(async (req) => {
     const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    stage = "admin_profile_lookup";
     const { data: callerProfile, error: profileError } = await adminClient
       .from("profiles")
       .select("id, role")
@@ -89,6 +105,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Administrator access required." }, 403, origin);
     }
 
+    stage = "request_body";
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {
       return jsonResponse({ error: "Invalid request body." }, 400, origin);
@@ -129,6 +146,7 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === "invite") {
+      stage = "invite_validation";
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (!isValidEmail(email)) {
         return jsonResponse({ error: "ایمیل معتبر وارد کنید." }, 400, origin);
@@ -136,6 +154,7 @@ Deno.serve(async (req) => {
 
       // The portal collects only an email. New invitees always start with learner access.
       const displayName = email.split("@")[0].replace(/[._-]+/g, " ").trim().slice(0, 120) || "کاربر جدید";
+      stage = "invite_user_by_email";
       const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
         email,
         {
@@ -144,6 +163,13 @@ Deno.serve(async (req) => {
         },
       );
       if (inviteError) {
+        console.error("admin-users invite provider error:", {
+          stage,
+          name: inviteError.name ?? null,
+          message: inviteError.message,
+          status: inviteError.status ?? null,
+          code: inviteError.code ?? null,
+        });
         const msg = /already|registered|exists/i.test(inviteError.message)
           ? "برای این ایمیل قبلاً حساب کاربری ایجاد شده است."
           : inviteError.message;
@@ -154,12 +180,21 @@ Deno.serve(async (req) => {
       }
 
       // The auth trigger may create a learner profile. Upsert ensures the default role.
+      stage = "invite_profile_upsert";
       const { error: upsertError } = await adminClient.from("profiles").upsert({
         id: inviteData.user.id,
         display_name: displayName,
         role: "learner",
       }, { onConflict: "id" });
       if (upsertError) {
+        console.error("admin-users invite profile upsert failed:", {
+          stage,
+          code: upsertError.code,
+          message: upsertError.message,
+          details: upsertError.details,
+          hint: upsertError.hint,
+          userId: inviteData.user.id,
+        });
         return jsonResponse({
           error: "دعوت‌نامه ارسال شد، اما ثبت پروفایل کامل نشد. مدیر باید پروفایل را بررسی کند.",
           user_created: true,
@@ -208,7 +243,12 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Unknown action." }, 400, origin);
   } catch (error) {
     // Do not log JWTs, credentials, or request bodies.
-    console.error("admin-users function error:", error instanceof Error ? error.message : "unknown");
+    console.error("admin-users function error:", {
+      stage,
+      name: error instanceof Error ? error.name : "UnknownError",
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : null,
+    });
     return jsonResponse({ error: "خطای داخلی در سرویس مدیریت کاربران رخ داد." }, 500, origin);
   }
 });
