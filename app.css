@@ -750,3 +750,74 @@ button, input, select, textarea { font: inherit; }
   .metric-card strong{font-size:17px}
   .topbar-actions .icon-button{width:31px;height:31px}
 }
+
+
+/* 2026-12 workspace layout refinement: use the available desktop canvas */
+.main-area{
+  width:auto;
+  max-width:none;
+  min-width:0;
+  margin-right:258px;
+  padding:0 clamp(22px,2.4vw,48px) 32px;
+}
+.main-area > .topbar,
+.main-area > .page,
+.main-area > .workspace-footer{
+  width:100%;
+  max-width:none;
+}
+.topbar{
+  min-height:78px;
+  height:auto;
+  margin-bottom:20px;
+  padding:12px 0;
+}
+.page-intro{
+  margin:4px 0 20px;
+}
+#page-knowledge .page-intro{
+  align-items:center;
+}
+#page-knowledge .search-tools{
+  width:100%;
+  margin-bottom:16px;
+}
+#page-knowledge .articles-grid{
+  width:100%;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:16px;
+}
+#page-knowledge .article-card{
+  min-width:0;
+  min-height:170px;
+  padding:20px;
+}
+#page-knowledge .article-card h3{
+  line-height:1.85;
+  overflow-wrap:anywhere;
+}
+#page-knowledge .article-card p{
+  line-height:1.95;
+}
+@media(min-width:1500px){
+  #page-knowledge .articles-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+  .main-area{padding-inline:clamp(34px,3vw,64px)}
+}
+@media(min-width:2100px){
+  #page-knowledge .articles-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(max-width:1180px){
+  .main-area{padding-inline:24px}
+  #page-knowledge .articles-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:850px){
+  .main-area{margin-right:0;width:100%;max-width:none;padding:0 18px 24px}
+  .topbar{min-height:70px;margin-bottom:16px;padding:9px 0}
+  #page-knowledge .articles-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  .main-area{padding:0 12px calc(20px + env(safe-area-inset-bottom))}
+  .topbar{min-height:64px;margin-bottom:12px}
+  #page-knowledge .articles-grid{grid-template-columns:minmax(0,1fr);gap:11px}
+  #page-knowledge .article-card{min-height:0;padding:16px}
+}
