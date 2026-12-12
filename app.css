@@ -701,3 +701,52 @@ button, input, select, textarea { font: inherit; }
 .invite-template-hint{margin-top:16px;padding:12px 14px;border-radius:10px;background:rgba(80,130,210,.09);color:var(--muted);font-size:11px;line-height:1.9}
 @media(max-width:640px){.invite-template-grid{grid-template-columns:1fr;gap:12px}.invite-template-grid .invite-template-wide{grid-column:auto}.admin-users-panel{padding:14px}.admin-users-panel .panel-heading{width:100%}.admin-users-panel .users-actions{display:grid;grid-template-columns:1fr 1fr}.admin-users-panel .users-actions .btn{min-width:0;padding:10px 7px;font-size:11px}.admin-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.users-table-wrap{max-width:100%;overscroll-behavior-x:contain}.modal-root{padding:10px;align-items:end}.modal-card{width:100%;max-height:92dvh;padding:16px;border-radius:16px 16px 10px 10px}.modal-actions{flex-wrap:wrap}.modal-actions .btn{width:100%}}
 @media(max-width:380px){.admin-grid{grid-template-columns:1fr}.admin-overview-grid{grid-template-columns:1fr}.topbar-actions .btn{padding-inline:8px}}
+
+/* Full workspace responsive hardening */
+@media(max-width:850px){
+  .main-area{margin-right:0;width:100%;max-width:none;padding:0 20px 24px}
+  .sidebar{width:min(290px,86vw);right:0;transform:translateX(105%);overflow-y:auto}
+  .sidebar.open{transform:translateX(0)}
+  .home-columns{grid-template-columns:minmax(0,1fr)}
+  .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .domain-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .article-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .articles-grid,.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .page,.content-panel,.admin-users-panel{min-width:0;max-width:100%}
+  .topbar{gap:12px}
+  .topbar-leading{min-width:0}
+  .topbar h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media(max-width:560px){
+  .main-area{padding:0 12px 20px}
+  .topbar{height:auto;min-height:68px;padding:10px 0;align-items:center}
+  .topbar-actions{gap:6px;flex-shrink:0}
+  .topbar h1{font-size:13px}
+  .breadcrumb{font-size:7px;letter-spacing:0}
+  .welcome-banner{min-height:210px;padding:20px 17px}
+  .welcome-copy{max-width:100%}
+  .welcome-copy h2{font-size:23px;line-height:1.6}
+  .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .domain-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .article-list,.articles-grid,.dashboard-grid{grid-template-columns:minmax(0,1fr)}
+  .admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .page-intro{display:flex;align-items:flex-start;flex-direction:column;gap:12px}
+  .page-intro .intro-actions{width:100%;flex-wrap:wrap}
+  .page-intro .intro-actions .btn{flex:1}
+  .content-panel{padding:14px}
+  .document-row{align-items:flex-start;flex-wrap:wrap}
+  .document-info{flex:1 1 calc(100% - 55px)}
+  .document-row a{margin-right:47px}
+  .users-table{min-width:740px}
+  .modal-root{padding:8px;align-items:end}
+  .modal-card{width:100%;max-width:100%;max-height:92dvh;overflow:auto}
+}
+@media(max-width:360px){
+  .admin-grid{grid-template-columns:1fr}
+  .admin-overview-grid{grid-template-columns:1fr}
+  .metric-card{padding:10px 8px;gap:7px}
+  .metric-card strong{font-size:17px}
+  .topbar-actions .icon-button{width:31px;height:31px}
+}
