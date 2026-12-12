@@ -145,6 +145,29 @@ Deno.serve(async (req) => {
       return jsonResponse({ users }, 200, origin);
     }
 
+    if (body.action === "invite_template_get") {
+      stage = "invite_template_get";
+      const { data, error } = await adminClient.from("invite_email_settings").select("subject,title,body,closing,signature").eq("id","default").maybeSingle();
+      if (error) throw error;
+      return jsonResponse({ template: data }, 200, origin);
+    }
+
+    if (body.action === "invite_template_save") {
+      stage = "invite_template_save";
+      const t = body.template ?? {};
+      const fields = ["subject","title","body","closing","signature"];
+      if (fields.some((key) => typeof t[key] !== "string" || !t[key].trim() || t[key].length > (key === "body" ? 5000 : 300))) {
+        return jsonResponse({ error: "همه فیلدها باید تکمیل شوند و طول متن در محدوده مجاز باشد." }, 400, origin);
+      }
+      const { error } = await adminClient.from("invite_email_settings").upsert({
+        id: "default", subject: t.subject.trim(), title: t.title.trim(), body: t.body.trim(),
+        closing: t.closing.trim(), signature: t.signature.trim(), updated_at: new Date().toISOString(),
+        updated_by: callerData.user.id,
+      }, { onConflict: "id" });
+      if (error) throw error;
+      return jsonResponse({ success: true }, 200, origin);
+    }
+
     if (body.action === "invite") {
       stage = "invite_validation";
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -154,11 +177,22 @@ Deno.serve(async (req) => {
 
       // The portal collects only an email. New invitees always start with learner access.
       const displayName = email.split("@")[0].replace(/[._-]+/g, " ").trim().slice(0, 120) || "کاربر جدید";
+      stage = "invite_template_read";
+      const { data: inviteTemplateRow, error: inviteTemplateError } = await adminClient.from("invite_email_settings")
+        .select("subject,title,body,closing,signature").eq("id","default").maybeSingle();
+      if (inviteTemplateError) throw inviteTemplateError;
+      const inviteTemplate = inviteTemplateRow ?? {
+        subject: "دعوت‌نامه عضویت در آکادمی تخصصی صوتی و تصویری",
+        title: "به آکادمی تخصصی صوتی و تصویری خوش آمدید",
+        body: "شما به عضویت در آکادمی تخصصی صوتی و تصویری انتخاب دعوت شده‌اید.",
+        closing: "با آرزوی موفقیت و یادگیری مستمر",
+        signature: "آکادمی تخصصی صوتی و تصویری انتخاب",
+      };
       stage = "invite_user_by_email";
       const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
         email,
         {
-          data: { display_name: displayName },
+          data: { display_name: displayName, invite_subject: inviteTemplate.subject, invite_title: inviteTemplate.title, invite_body: inviteTemplate.body, invite_closing: inviteTemplate.closing, invite_signature: inviteTemplate.signature },
           redirectTo: "https://irmosaka.github.io/AV-Marketing-Academy/",
         },
       );
