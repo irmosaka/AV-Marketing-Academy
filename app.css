@@ -1,1 +1,2 @@
-PLACEHOLDER
+:root{--ink:#18243a;--muted:#77849a;--navy:#101a2b;--navy2:#182941;--blue:#3269d5;--blue2:#477ce7;--line:#e8edf4;--bg:#f5f7fb;--white:#fff;--teal:#24a99b;--shadow:0 12px 32px rgba(21,39,67,.055);--radius:18px}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Arial,sans-serif;font-size:14px}
+/* NOTE: full content is large - using push via alternative */
