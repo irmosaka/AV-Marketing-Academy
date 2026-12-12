@@ -3,3 +3,56 @@
 .mobile-menu-trigger{display:none!important}
 .mobile-nav-backdrop{display:none}
 @media(max-width:700px){.mobile-menu-trigger{display:inline-flex!important;align-items:center;gap:7px;min-height:40px;padding:0 12px!important;border:1px solid #7196c766!important;border-radius:12px!important;background:#142943!important;color:#e8eef8!important}.workspace [role=toolbar]{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px!important}.workspace [role=toolbar]>*{min-width:0}.workspace [role=toolbar] .toolbar-search{display:none}.mobile-nav-backdrop{display:block;position:fixed;inset:0;z-index:100;background:#020812c9;backdrop-filter:blur(5px)}.mobile-nav-drawer{position:absolute;inset:0 0 0 auto;width:min(86vw,340px);height:100%;overflow:auto;padding:20px;background:#0b192b;border-left:1px solid #6384ad55;box-shadow:-18px 0 60px #0009}.mobile-nav-head{display:flex;align-items:center;gap:10px;padding-bottom:20px;border-bottom:1px solid #6384ad44}.mobile-nav-head strong{font-size:11px;letter-spacing:.7px}.mobile-nav-head button{margin-right:auto;background:none;border:0;color:#e8eef8;font-size:28px}.mobile-nav-drawer section{margin-top:22px}.mobile-nav-drawer section>small{display:block;color:#83a9d8;font-size:11px;margin:0 8px 9px}.mobile-nav-drawer section>button{width:100%;display:flex;align-items:center;gap:12px;padding:13px 12px;margin:4px 0;border:1px solid transparent;border-radius:12px;background:transparent;color:#dce8f8;text-align:right;font:inherit;font-size:13px}.mobile-nav-drawer section>button.active{background:#23446c;border-color:#6e9ed455;color:#fff}.mobile-nav-drawer section>button span{width:24px;text-align:center;font-size:18px}.mobile-nav-user{margin:24px 0 12px;padding-top:16px;border-top:1px solid #6384ad44;color:#91a6c2;font-size:11px;overflow-wrap:anywhere}.mobile-nav-drawer>button{width:100%}}
+
+
+/* Responsive layout pass for the deployed React application */
+.app-frame{width:100%;min-width:0;overflow-x:clip}
+.workspace{width:100%;min-width:0;padding:clamp(14px,2vw,30px) clamp(14px,2.4vw,38px) 30px}
+.main-content{width:100%;max-width:none;margin:0}
+.workspace [role=toolbar]{width:100%;min-width:0}
+.topic-grid,.article-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:1500px){
+  .topic-grid,.article-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(min-width:1900px){
+  .workspace{padding-left:48px;padding-right:48px}
+  .topic-grid,.article-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .hero{padding:48px 56px}
+}
+@media(max-width:1100px){
+  .workspace{padding:16px}
+  .topic-grid,.article-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero{padding:32px;gap:20px}
+  .hero-orbit{width:140px;height:140px;flex-basis:140px}
+}
+@media(max-width:700px){
+  .workspace{padding:10px 12px 22px}
+  .workspace [role=toolbar]{position:relative;top:auto;margin-bottom:16px;gap:8px;align-items:center}
+  .workspace [role=toolbar]>*{max-width:100%;min-width:0}
+  .workspace [role=toolbar] .toolbar-search{display:none}
+  .main-content{min-width:0}
+  .hero{min-height:0;padding:25px 20px;gap:12px;border-radius:20px}
+  .hero h1{font-size:clamp(23px,7vw,32px)}
+  .hero p{font-size:12px}
+  .hero-orbit{width:76px;height:76px;flex:0 0 76px}
+  .orbit-core{width:48px;height:48px;border-radius:15px;font-size:15px}
+  .section-head{align-items:flex-start;flex-direction:column;gap:10px;margin:24px 0 14px}
+  .section-head h2{font-size:19px}
+  .topic-grid,.article-grid,.stats-row{grid-template-columns:minmax(0,1fr);gap:10px}
+  .topic-card,.article-card{min-height:0;padding:17px!important}
+  .topic-card h3,.article-card h3{font-size:15px;margin-top:11px}
+  .filter-row{align-items:stretch;flex-direction:column;gap:9px}
+  .filter-row>*{width:100%;min-width:0}
+  .document-row{align-items:stretch;flex-direction:column;padding:14px}
+  .modal-backdrop{padding:10px}
+  .modal-panel{width:100%;max-height:calc(100dvh - 20px);padding:16px!important}
+  .reader h2{font-size:20px}
+  .reader-content{overflow-wrap:anywhere}
+  .table-wrap{max-width:100%}
+}
+@media(max-width:380px){
+  .workspace{padding:8px}
+  .hero{padding:20px 15px}
+  .hero-orbit{display:none}
+  .workspace [role=toolbar]{gap:6px}
+}
