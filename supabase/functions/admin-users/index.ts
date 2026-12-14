@@ -1,3 +1,4 @@
+
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -13,7 +14,9 @@ const corsHeaders = {
 function jsonResponse(body: unknown, status = 200, origin = "") {
   const headers = new Headers(corsHeaders);
   headers.set("Content-Type", "application/json; charset=utf-8");
-  if (ALLOWED_ORIGINS.has(origin)) headers.set("Access-Control-Allow-Origin", origin);
+  if (ALLOWED_ORIGINS.has(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+  }
   return new Response(JSON.stringify(body), { status, headers });
 }
 
@@ -28,7 +31,9 @@ Deno.serve(async (req) => {
   let stage = "request";
 
   if (req.method === "OPTIONS") {
-    if (!ALLOWED_ORIGINS.has(origin)) return new Response("Origin not allowed", { status: 403 });
+    if (!ALLOWED_ORIGINS.has(origin)) {
+      return new Response("Origin not allowed", { status: 403 });
+    }
     return new Response("ok", {
       headers: { ...corsHeaders, "Access-Control-Allow-Origin": origin },
     });
@@ -37,9 +42,11 @@ Deno.serve(async (req) => {
   if (!ALLOWED_ORIGINS.has(origin)) {
     return jsonResponse({ error: "Origin not allowed." }, 403, origin);
   }
+
   if (req.method !== "POST") {
     return jsonResponse({ error: "Method not allowed." }, 405, origin);
   }
+
   if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
     console.error("admin-users configuration error:", {
       stage: "configuration",
@@ -50,22 +57,43 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // --------------------------------------------------
+    // 1. AUTHENTICATION
+    // --------------------------------------------------
+
     stage = "authentication";
+
     const authorization = req.headers.get("Authorization") ?? "";
     const token = authorization.replace(/^Bearer\s+/i, "").trim();
-    if (!token) return jsonResponse({ error: "Authentication required." }, 401, origin);
 
-    // Verify the caller's JWT with Supabase Auth; never trust a role sent by the browser.
-    const publicApiKey = Deno.env.get("SUPABASE_ANON_KEY") ?? req.headers.get("apikey") ?? "";
+    if (!token) {
+      return jsonResponse({ error: "Authentication required." }, 401, origin);
+    }
+
+    const publicApiKey =
+      Deno.env.get("SUPABASE_ANON_KEY") ??
+      req.headers.get("apikey") ??
+      "";
+
     if (!publicApiKey) {
-      console.error("admin-users configuration error:", { stage: "public_api_key", hasAnonKey: false });
+      console.error("admin-users configuration error:", {
+        stage: "public_api_key",
+        hasAnonKey: false,
+      });
       return jsonResponse({ error: "Public API configuration is missing." }, 500, origin);
     }
+
     const callerClient = createClient(SUPABASE_URL, publicApiKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
-      auth: { persistSession: false, autoRefreshToken: false },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
     });
-    const { data: callerData, error: callerError } = await callerClient.auth.getUser(token);
+
+    const { data: callerData, error: callerError } =
+      await callerClient.auth.getUser(token);
+
     if (callerError || !callerData.user) {
       console.warn("admin-users authentication rejected:", {
         stage,
@@ -75,11 +103,19 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Invalid or expired session." }, 401, origin);
     }
 
-    // This privileged client is server-only and is used only after caller verification.
+    // --------------------------------------------------
+    // 2. PRIVILEGED CLIENT
+    // --------------------------------------------------
+
     const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
     });
+
     stage = "admin_profile_lookup";
+
     const { data: callerProfile, error: profileError } = await adminClient
       .from("profiles")
       .select("id, role")
@@ -94,7 +130,9 @@ Deno.serve(async (req) => {
         hint: profileError.hint,
         userId: callerData.user.id,
       });
-      return jsonResponse({ error: "خطا در خواندن سطح دسترسی مدیر؛ جزئیات در لاگ تابع ثبت شده است." }, 500, origin);
+      return jsonResponse({
+        error: "خطا در خواندن سطح دسترسی مدیر؛ جزئیات در لاگ تابع ثبت شده است.",
+      }, 500, origin);
     }
 
     if (callerProfile?.role !== "admin") {
@@ -105,36 +143,71 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Administrator access required." }, 403, origin);
     }
 
+    // --------------------------------------------------
+    // 3. REQUEST BODY
+    // --------------------------------------------------
+
     stage = "request_body";
+
     const body = await req.json().catch(() => null);
-    if (!body || typeof body !== "object") {
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
       return jsonResponse({ error: "Invalid request body." }, 400, origin);
     }
 
+    // --------------------------------------------------
+    // 4. LIST USERS
+    // --------------------------------------------------
+
     if (body.action === "list") {
+      stage = "list_users";
+
       const allUsers: any[] = [];
       const perPage = 500;
+
       for (let page = 1; page <= 20; page++) {
-        const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage });
+        const { data, error } = await adminClient.auth.admin.listUsers({
+          page,
+          perPage,
+        });
+
         if (error) throw error;
+
         const batch = data.users ?? [];
         allUsers.push(...batch);
+
         if (batch.length < perPage) break;
       }
 
+      stage = "list_profiles";
+
       const { data: profiles, error: profilesError } = await adminClient
         .from("profiles")
-        .select("id, display_name, role");
+        .select(
+          "id, display_name, role, can_view_supply_chain, can_manage_supply_chain",
+        );
+
       if (profilesError) throw profilesError;
 
-      const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
+      const profileMap = new Map(
+        (profiles ?? []).map((p) => [p.id, p]),
+      );
+
       const users = allUsers.map((u) => {
         const p = profileMap.get(u.id);
+
         return {
           id: u.id,
           email: u.email ?? "",
-          display_name: p?.display_name ?? (u.user_metadata?.display_name as string | undefined) ?? "",
+          display_name:
+            p?.display_name ??
+            (u.user_metadata?.display_name as string | undefined) ??
+            "",
           role: p?.role ?? "learner",
+
+          can_view_supply_chain: p?.can_view_supply_chain ?? false,
+          can_manage_supply_chain: p?.can_manage_supply_chain ?? false,
+
           email_confirmed_at: u.email_confirmed_at ?? null,
           invited_at: u.invited_at ?? null,
           last_sign_in_at: u.last_sign_in_at ?? null,
@@ -145,42 +218,114 @@ Deno.serve(async (req) => {
       return jsonResponse({ users }, 200, origin);
     }
 
+    // --------------------------------------------------
+    // 5. GET INVITATION EMAIL TEMPLATE
+    // --------------------------------------------------
+
     if (body.action === "invite_template_get") {
       stage = "invite_template_get";
-      const { data, error } = await adminClient.from("invite_email_settings").select("subject,title,body,closing,signature").eq("id","default").maybeSingle();
+
+      const { data, error } = await adminClient
+        .from("invite_email_settings")
+        .select("subject,title,body,closing,signature")
+        .eq("id", "default")
+        .maybeSingle();
+
       if (error) throw error;
+
       return jsonResponse({ template: data }, 200, origin);
     }
 
+    // --------------------------------------------------
+    // 6. SAVE INVITATION EMAIL TEMPLATE
+    // --------------------------------------------------
+
     if (body.action === "invite_template_save") {
       stage = "invite_template_save";
+
       const t = body.template ?? {};
-      const fields = ["subject","title","body","closing","signature"];
-      if (fields.some((key) => typeof t[key] !== "string" || !t[key].trim() || t[key].length > (key === "body" ? 5000 : 300))) {
-        return jsonResponse({ error: "همه فیلدها باید تکمیل شوند و طول متن در محدوده مجاز باشد." }, 400, origin);
+      const fields = ["subject", "title", "body", "closing", "signature"];
+
+      if (
+        fields.some(
+          (key) =>
+            typeof t[key] !== "string" ||
+            !t[key].trim() ||
+            t[key].length > (key === "body" ? 5000 : 300),
+        )
+      ) {
+        return jsonResponse({
+          error: "همه فیلدها باید تکمیل شوند و طول متن در محدوده مجاز باشد.",
+        }, 400, origin);
       }
-      const { error } = await adminClient.from("invite_email_settings").upsert({
-        id: "default", subject: t.subject.trim(), title: t.title.trim(), body: t.body.trim(),
-        closing: t.closing.trim(), signature: t.signature.trim(), updated_at: new Date().toISOString(),
-        updated_by: callerData.user.id,
-      }, { onConflict: "id" });
+
+      const { error } = await adminClient
+        .from("invite_email_settings")
+        .upsert(
+          {
+            id: "default",
+            subject: t.subject.trim(),
+            title: t.title.trim(),
+            body: t.body.trim(),
+            closing: t.closing.trim(),
+            signature: t.signature.trim(),
+            updated_at: new Date().toISOString(),
+            updated_by: callerData.user.id,
+          },
+          { onConflict: "id" },
+        );
+
       if (error) throw error;
+
       return jsonResponse({ success: true }, 200, origin);
     }
 
+    // --------------------------------------------------
+    // 7. INVITE USER WITH SUPPLY CHAIN PERMISSIONS
+    // --------------------------------------------------
+
     if (body.action === "invite") {
       stage = "invite_validation";
-      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+
+      const email =
+        typeof body.email === "string"
+          ? body.email.trim().toLowerCase()
+          : "";
+
       if (!isValidEmail(email)) {
         return jsonResponse({ error: "ایمیل معتبر وارد کنید." }, 400, origin);
       }
 
-      // The portal collects only an email. New invitees always start with learner access.
-      const displayName = email.split("@")[0].replace(/[._-]+/g, " ").trim().slice(0, 120) || "کاربر جدید";
+      const canViewSupplyChain =
+        body.can_view_supply_chain === true;
+
+      const canManageSupplyChain =
+        body.can_manage_supply_chain === true;
+
+      if (canManageSupplyChain && !canViewSupplyChain) {
+        return jsonResponse({
+          error: "برای اعطای مجوز مدیریت پایپ، ابتدا باید مجوز مشاهده فعال باشد.",
+        }, 400, origin);
+      }
+
+      const displayName =
+        email.split("@")[0]
+          .replace(/[._-]+/g, " ")
+          .trim()
+          .slice(0, 120) || "کاربر جدید";
+
+      // Read invitation template
       stage = "invite_template_read";
-      const { data: inviteTemplateRow, error: inviteTemplateError } = await adminClient.from("invite_email_settings")
-        .select("subject,title,body,closing,signature").eq("id","default").maybeSingle();
+
+      const { data: inviteTemplateRow, error: inviteTemplateError } =
+        await adminClient
+          .from("invite_email_settings")
+          .select("subject,title,body,closing,signature")
+          .eq("id", "default")
+          .maybeSingle();
+
       if (inviteTemplateError) throw inviteTemplateError;
+
       const inviteTemplate = inviteTemplateRow ?? {
         subject: "دعوت‌نامه عضویت در آکادمی تخصصی صوتی و تصویری",
         title: "به آکادمی تخصصی صوتی و تصویری خوش آمدید",
@@ -188,14 +333,27 @@ Deno.serve(async (req) => {
         closing: "با آرزوی موفقیت و یادگیری مستمر",
         signature: "آکادمی تخصصی صوتی و تصویری انتخاب",
       };
+
+      // Send invitation
       stage = "invite_user_by_email";
-      const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
-        email,
-        {
-          data: { display_name: displayName, invite_subject: inviteTemplate.subject, invite_title: inviteTemplate.title, invite_body: inviteTemplate.body, invite_closing: inviteTemplate.closing, invite_signature: inviteTemplate.signature },
-          redirectTo: "https://irmosaka.github.io/AV-Marketing-Academy/",
-        },
-      );
+
+      const { data: inviteData, error: inviteError } =
+        await adminClient.auth.admin.inviteUserByEmail(
+          email,
+          {
+            data: {
+              display_name: displayName,
+              invite_subject: inviteTemplate.subject,
+              invite_title: inviteTemplate.title,
+              invite_body: inviteTemplate.body,
+              invite_closing: inviteTemplate.closing,
+              invite_signature: inviteTemplate.signature,
+            },
+            redirectTo:
+              "https://irmosaka.github.io/AV-Marketing-Academy/",
+          },
+        );
+
       if (inviteError) {
         console.error("admin-users invite provider error:", {
           stage,
@@ -204,22 +362,36 @@ Deno.serve(async (req) => {
           status: inviteError.status ?? null,
           code: inviteError.code ?? null,
         });
+
         const msg = /already|registered|exists/i.test(inviteError.message)
           ? "برای این ایمیل قبلاً حساب کاربری ایجاد شده است."
           : inviteError.message;
+
         return jsonResponse({ error: msg }, 409, origin);
       }
+
       if (!inviteData.user) {
-        return jsonResponse({ error: "حساب کاربر ایجاد شد اما پاسخ دعوت‌نامه کامل نبود؛ فهرست کاربران را بررسی کنید." }, 502, origin);
+        return jsonResponse({
+          error: "حساب کاربر ایجاد شد اما پاسخ دعوت‌نامه کامل نبود؛ فهرست کاربران را بررسی کنید.",
+        }, 502, origin);
       }
 
-      // The auth trigger may create a learner profile. Upsert ensures the default role.
+      // Create/update profile and permissions
       stage = "invite_profile_upsert";
-      const { error: upsertError } = await adminClient.from("profiles").upsert({
-        id: inviteData.user.id,
-        display_name: displayName,
-        role: "learner",
-      }, { onConflict: "id" });
+
+      const { error: upsertError } = await adminClient
+        .from("profiles")
+        .upsert(
+          {
+            id: inviteData.user.id,
+            display_name: displayName,
+            role: "learner",
+            can_view_supply_chain: canViewSupplyChain,
+            can_manage_supply_chain: canManageSupplyChain,
+          },
+          { onConflict: "id" },
+        );
+
       if (upsertError) {
         console.error("admin-users invite profile upsert failed:", {
           stage,
@@ -229,6 +401,7 @@ Deno.serve(async (req) => {
           hint: upsertError.hint,
           userId: inviteData.user.id,
         });
+
         return jsonResponse({
           error: "دعوت‌نامه ارسال شد، اما ثبت پروفایل کامل نشد. مدیر باید پروفایل را بررسی کند.",
           user_created: true,
@@ -241,48 +414,95 @@ Deno.serve(async (req) => {
         user_id: inviteData.user.id,
         email,
         role: "learner",
+        can_view_supply_chain: canViewSupplyChain,
+        can_manage_supply_chain: canManageSupplyChain,
       }, 200, origin);
     }
 
+    // --------------------------------------------------
+    // 8. CHANGE USER ACADEMY ROLE
+    // --------------------------------------------------
+
     if (body.action === "set_role") {
-      const targetId = typeof body.user_id === "string" ? body.user_id : "";
-      const role = typeof body.role === "string" ? body.role : "";
+      stage = "set_role_validation";
+
+      const targetId =
+        typeof body.user_id === "string" ? body.user_id : "";
+
+      const role =
+        typeof body.role === "string" ? body.role : "";
+
       if (!targetId || !allowedRoles.has(role)) {
-        return jsonResponse({ error: "شناسه کاربر یا نقش معتبر نیست." }, 400, origin);
+        return jsonResponse({
+          error: "شناسه کاربر یا نقش معتبر نیست.",
+        }, 400, origin);
       }
+
       if (targetId === callerData.user.id) {
-        return jsonResponse({ error: "برای جلوگیری از قفل‌شدن پنل، تغییر نقش حساب خودتان از این بخش مجاز نیست." }, 400, origin);
+        return jsonResponse({
+          error: "برای جلوگیری از قفل‌شدن پنل، تغییر نقش حساب خودتان از این بخش مجاز نیست.",
+        }, 400, origin);
       }
 
       const { data: target, error: targetError } = await adminClient
-        .from("profiles").select("id, role").eq("id", targetId).maybeSingle();
+        .from("profiles")
+        .select("id, role")
+        .eq("id", targetId)
+        .maybeSingle();
+
       if (targetError) throw targetError;
-      if (!target) return jsonResponse({ error: "پروفایل کاربر پیدا نشد." }, 404, origin);
+
+      if (!target) {
+        return jsonResponse({
+          error: "پروفایل کاربر پیدا نشد.",
+        }, 404, origin);
+      }
 
       if (target.role === "admin" && role !== "admin") {
         const { count, error: countError } = await adminClient
-          .from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin");
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .eq("role", "admin");
+
         if (countError) throw countError;
+
         if ((count ?? 0) <= 1) {
-          return jsonResponse({ error: "نقش آخرین مدیر سامانه قابل تنزل نیست." }, 409, origin);
+          return jsonResponse({
+            error: "نقش آخرین مدیر سامانه قابل تنزل نیست.",
+          }, 409, origin);
         }
       }
 
       const { error: updateError } = await adminClient
-        .from("profiles").update({ role }).eq("id", targetId);
+        .from("profiles")
+        .update({ role })
+        .eq("id", targetId);
+
       if (updateError) throw updateError;
-      return jsonResponse({ success: true, user_id: targetId, role }, 200, origin);
+
+      return jsonResponse({
+        success: true,
+        user_id: targetId,
+        role,
+      }, 200, origin);
     }
 
+    // --------------------------------------------------
+    // 9. UNKNOWN ACTION
+    // --------------------------------------------------
+
     return jsonResponse({ error: "Unknown action." }, 400, origin);
+
   } catch (error) {
-    // Do not log JWTs, credentials, or request bodies.
     console.error("admin-users function error:", {
       stage,
       name: error instanceof Error ? error.name : "UnknownError",
       message: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : null,
     });
-    return jsonResponse({ error: "خطای داخلی در سرویس مدیریت کاربران رخ داد." }, 500, origin);
+
+    return jsonResponse({
+      error: "خطای داخلی در سرویس مدیریت کاربران رخ داد.",
+    }, 500, origin);
   }
 });
