@@ -141,3 +141,23 @@ for each row execute function public.touch_supply_updated_at();
 drop trigger if exists supply_order_lines_touch_updated_at on public.supply_order_lines;
 create trigger supply_order_lines_touch_updated_at before update on public.supply_order_lines
 for each row execute function public.touch_supply_updated_at();
+
+-- Every initial stage and stage transition is audited in the same transaction.
+create or replace function public.audit_supply_order_line_stage()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.supply_status_history(order_line_id,from_stage,to_stage,note,changed_by)
+    values (new.id,null,new.stage,'ثبت اولیه ردیف سفارش',auth.uid());
+  elsif new.stage is distinct from old.stage then
+    insert into public.supply_status_history(order_line_id,from_stage,to_stage,note,changed_by)
+    values (new.id,old.stage,new.stage,'به‌روزرسانی مرحله',auth.uid());
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists supply_order_line_stage_audit on public.supply_order_lines;
+create trigger supply_order_line_stage_audit
+after insert or update of stage on public.supply_order_lines
+for each row execute function public.audit_supply_order_line_stage();
