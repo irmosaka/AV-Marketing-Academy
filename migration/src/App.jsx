@@ -149,10 +149,8 @@ function App() {
   const addSupplyLine=async form=>{
     if(!canManageSupplyChain)throw new Error("مجوز ثبت اطلاعات ندارید.");
     const payload={model_code:form.model_code.trim(),product_name:form.product_name.trim(),brand:form.brand.trim()||null,supplier_name:form.supplier_name.trim()||null,order_reference:form.order_reference.trim()||null,order_group:form.order_group.trim()||null,order_date:form.order_date||null,quantity:Number(form.quantity),source_status:form.source_status.trim()||form.stage,stage:form.stage,created_by:user.id};
-    const {data,error}=await supabase.from("supply_order_lines").insert(payload).select("id").single();
+    const {error}=await supabase.from("supply_order_lines").insert(payload);
     if(error)throw error;
-    const {error:historyError}=await supabase.from("supply_status_history").insert({order_line_id:data.id,from_stage:null,to_stage:form.stage,note:"ثبت اولیه ردیف سفارش",changed_by:user.id});
-    if(historyError)throw historyError;
     await loadSupply();notify("ردیف سفارش ثبت شد.");
   };
   const changeSupplyStage=async(line,nextStage,note="")=>{
@@ -160,8 +158,6 @@ function App() {
     if(line.stage===nextStage)return;
     const {error}=await supabase.from("supply_order_lines").update({stage:nextStage,updated_at:new Date().toISOString()}).eq("id",line.id);
     if(error)throw error;
-    const {error:historyError}=await supabase.from("supply_status_history").insert({order_line_id:line.id,from_stage:line.stage,to_stage:nextStage,note:note||"به‌روزرسانی مرحله",changed_by:user.id});
-    if(historyError)throw historyError;
     await loadSupply();notify("مرحله سفارش به‌روزرسانی شد.");
   };
   const createDashboard=async f=>{
