@@ -293,6 +293,7 @@ function SupplyChainDashboard({lines,history,loading,error,canManage,onRefresh,o
    <div className="supply-kpi"><small>در جریان زنجیره</small><strong>{active.toLocaleString("fa-IR")}</strong><span>ردیف فعال</span></div>
    <div className="supply-kpi"><small>تحویل‌شده</small><strong>{count("delivered").toLocaleString("fa-IR")}</strong><span>Delivered</span></div>
   </div>
+  <SupplyRoute lines={lines} baseline={usingBaseline}/>
   {usingBaseline&&<div className="supply-baseline"><div className="supply-baseline-head"><div><div className="eyebrow">SOURCE DATA</div><h3>مبنای فعلی داشبورد</h3><p>۴۳ ردیف اطلاعات اولیه؛ اعداد تجمیعی بر اساس داده‌ای که قبلاً ارائه شده است.</p></div><div className="baseline-total"><strong>{SUPPLY_BASELINE.units.toLocaleString("fa-IR")}</strong><small>واحد · {SUPPLY_BASELINE.lines.toLocaleString("fa-IR")} ردیف</small></div></div><div className="baseline-grid">{SUPPLY_BASELINE.stages.map(x=><div className="baseline-item" key={x.id}><span>{x.label}</span><b>{x.units.toLocaleString("fa-IR")}</b><small>{x.lines.toLocaleString("fa-IR")} ردیف · {x.share}</small></div>)}</div></div>}
   <div className="supply-panel shipment-overview"><div className="supply-panel-head"><div><div className="eyebrow">SHIPMENT OPERATIONS</div><h3>نمای عملیاتی محموله‌ها</h3><p className="supply-muted">هر کارت یک محموله یا گروه سفارش مرتبط است؛ برای دیدن جزئیات، کارت را باز کنید.</p></div><span className="route-legend"><i/> وضعیت ثبت‌شده</span></div>
    {usingBaseline?<div className="shipment-data-empty"><b>جزئیات محموله‌ها در پایگاه داده ثبت نشده است.</b><p>اطلاعات مبنا فقط جمع‌های کل و وضعیت‌های تجمیعی را دارد؛ از آن نمی‌توان کد مدل، برند، تعداد هر محموله یا محل آن را استخراج کرد. برای نمایش کارت‌های واقعی، ردیف‌های تفکیکی باید وارد شوند.</p></div>:<div className="shipment-grid">{Object.values(lines.reduce((acc,line)=>{const key=line.shipment_reference||line.shipment_id||line.id;const k=String(key);if(!acc[k])acc[k]={key:k,reference:line.shipment_reference||line.order_reference||"بدون شماره محموله",items:[]};acc[k].items.push(line);return acc;},{})).map((ship,i)=><ShipmentCard key={ship.key} shipment={ship} index={i} onStage={onStage} canManage={canManage}/>)}</div>}
@@ -328,6 +329,19 @@ function SupplyChainDashboard({lines,history,loading,error,canManage,onRefresh,o
 }
 
 
+function SupplyRoute({lines,baseline}){
+ const known=baseline?SUPPLY_BASELINE.stages:SUPPLY_STAGES.map(s=>({id:s.id,lines:lines.filter(x=>x.stage===s.id).length,units:lines.filter(x=>x.stage===s.id).reduce((n,x)=>n+Number(x.quantity||0),0)}));
+ const stages=SUPPLY_STAGES.map(s=>{const x=known.find(v=>v.id===s.id);return {...s,reported:!!x,count:x?.lines??0,units:x?.units??0}});
+ return <section className="supply-route-panel">
+  <div className="supply-panel-head"><div><div className="eyebrow">END-TO-END PROCESS</div><h3>نقشه مراحل زنجیره تأمین</h3><p className="supply-muted">نمای شماتیک مسیر سفارش از برنامه‌ریزی تا تحویل</p></div><span className="route-legend"><i/> مرحله دارای داده</span></div>
+  <div className="supply-route-scroll"><div className="supply-route">{stages.map((s,i)=><div className={"route-stop "+(s.reported?"has-data":"no-data")} key={s.id}>
+   <span className="route-no">{String(i+1).padStart(2,"0")}</span><span className="route-node"><i/></span><b>{s.label}</b>
+   <strong>{s.reported?s.count.toLocaleString("fa-IR"):"—"}</strong><small>{s.reported?s.units.toLocaleString("fa-IR")+" واحد":"داده ثبت نشده"}</small>
+  </div>)}</div></div>
+  <div className="route-foot"><span>{baseline?"مبنای تجمیعی · ۲۳ آذر ۱۴۰۵":"بر اساس ردیف‌های ثبت‌شده در سامانه"}</span><span>انیمیشن مسیر صرفاً شماتیک است و نشان‌دهنده موقعیت یا حرکت واقعی محموله نیست.</span></div>
+ </section>;
+}
+
 function ShipmentCard({shipment,index,onStage,canManage}){
  const [open,setOpen]=useState(false);
  const items=shipment.items||[];
@@ -346,6 +360,17 @@ function ShipmentCard({shipment,index,onStage,canManage}){
    <span className="shipment-status">{stage?stage.label:stages.length>1?"دارای چند وضعیت":"وضعیت نامشخص"}</span>
    <span className="shipment-chevron">{open?"−":"＋"}</span>
   </button>
+  <div className={"shipment-scene scene-stage-"+(stage?.id||"unknown")}>
+   <div className="scene-sky"/><div className="scene-sun"/>
+   {stage?.id==="in_transit"||stage?.id==="on_board"?<><div className="scene-water"/><div className="scene-ship"><span/><i/><b/></div><div className="scene-waves"/><div className="scene-route-glow"/></>:null}
+   {stage?.id==="origin_yard"?<><div className="scene-dock"/><div className="scene-crane crane-a"/><div className="scene-crane crane-b"/><div className="scene-warehouse"><i/><i/><i/></div></>:null}
+   {stage?.id==="in_production"||stage?.id==="production_complete"?<><div className="scene-factory"><i/><i/><i/><b/></div><div className="scene-smoke"/></>:null}
+   {stage?.id==="customs"||stage?.id==="iran_port"||stage?.id==="released"?<><div className="scene-building"><b>گمرک / بندر</b><i/><i/><i/></div><div className="scene-barrier"/></>:null}
+   {stage?.id==="inland_transport"?<><div className="scene-road"/><div className="scene-truck"><b/><i/><i/></div></>:null}
+   {stage?.id==="delivered"?<><div className="scene-warehouse"/><div className="scene-home">⌂</div><div className="scene-check">✓</div></>:null}
+   {stage?.id==="awaiting_action"||stage?.id==="production_plan"?<><div className="scene-factory"><i/><i/><b/></div></>:null}
+   <div className="scene-caption"><b>{stage?.label||"وضعیت ترکیبی / نامشخص"}</b><small>{location.join("، ")||"موقعیت ثبت نشده"}</small></div>
+  </div>
   <div className="shipment-summary-grid">
    <div><small>برند</small><b>{brands.join("، ")||"ثبت نشده"}</b></div>
    <div><small>کد مدل</small><b dir="ltr">{models.length<=2?models.join("، "):models.length+" مدل"}</b></div>
