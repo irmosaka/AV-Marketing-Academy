@@ -185,3 +185,20 @@
 .shipment-stage-edit select{padding:9px;border:1px solid #4b82a4;border-radius:9px;background:#102a43;color:#eaf6ff}
 .baseline-explain{margin:10px 0 0;color:#c6aa7e;font-size:9px;line-height:1.8}
 @media(prefers-reduced-motion:reduce){.scene-ship,.scene-waves,.scene-route-glow,.scene-truck,.scene-smoke{animation:none!important}}
+
+
+/* Operational shipment cards: information first, no decorative cartoons */
+.shipment-scene{display:none!important}
+.shipment-card{background:linear-gradient(145deg,#122b43,#0b1d30);border:1px solid #41698588}
+.shipment-card-head{min-height:68px}
+.shipment-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 13px 13px}
+.shipment-summary-grid>div{display:grid;gap:5px;min-width:0;padding:10px;border:1px solid #52728b55;border-radius:10px;background:#07182788}
+.shipment-summary-grid small,.shipment-detail-stats small{color:#83a6c0;font-size:9px}
+.shipment-summary-grid b{color:#e6f4ff;font-size:11px;overflow-wrap:anywhere}
+.shipment-data-empty{padding:18px;border:1px dashed #bd965b88;border-radius:13px;background:#49371d22}
+.shipment-data-empty b{color:#f0c987;font-size:13px}
+.shipment-data-empty p{margin:7px 0 0;color:#c3b08f;font-size:11px;line-height:1.9}
+.shipment-product-row{display:grid!important;grid-template-columns:1fr 1.5fr auto!important;gap:8px 12px!important;align-items:center;padding:11px!important;border:1px solid #476a8444!important;border-radius:10px;background:#0c2033}
+.shipment-product-row small{color:#8eabc1;font-size:9px}
+.shipment-product-row strong{white-space:nowrap}
+@media(max-width:760px){.shipment-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.shipment-product-row{grid-template-columns:1fr auto!important}.shipment-product-row span{grid-column:1/-1}.shipment-product-row small{font-size:9px}}
