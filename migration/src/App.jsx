@@ -12,7 +12,29 @@ const cfg = window.SUPABASE_CONFIG || {};
 const supabase = cfg.url && cfg.anonKey ? createClient(cfg.url, cfg.anonKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 }) : null;
-const articleCover = a => `${import.meta.env.BASE_URL}images/articles/${a.category in {tv:1,audio:1,smart:1,product:1,marketing:1,sales:1,market:1,competitor:1} ? a.category : "market"}.svg`;
+const articleCover = a => {
+  const palettes = {
+    tv:["#075985","#0ea5e9","#67e8f9"], audio:["#5b21b6","#8b5cf6","#f0abfc"],
+    smart:["#065f46","#10b981","#a7f3d0"], product:["#4338ca","#818cf8","#c4b5fd"],
+    marketing:["#9d174d","#ec4899","#fbcfe8"], sales:["#155e75","#06b6d4","#a5f3fc"],
+    market:["#1e40af","#3b82f6","#bfdbfe"], competitor:["#334155","#64748b","#cbd5e1"]
+  };
+  const [c1,c2,c3]=palettes[a.category]||palettes.market;
+  const seed=String(a.slug||a.title||a.id||"article").split("").reduce((n,ch)=>(n*31+ch.charCodeAt(0))>>>0,7);
+  const x1=140+(seed%760), y1=100+((seed>>>4)%330), x2=120+((seed>>>8)%800), y2=90+((seed>>>12)%350);
+  const angle=seed%360, variant=seed%5;
+  const art=variant===0
+    ? `<g transform="translate(520 292) rotate(${angle})"><rect x="-205" y="-120" width="410" height="240" rx="30" fill="#071426" fill-opacity=".72" stroke="${c3}" stroke-width="7"/><rect x="-175" y="-90" width="350" height="180" rx="18" fill="url(#accent)"/><path d="M-115 35L-25 -45 35 15 115 -55" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></g>`
+    : variant===1
+    ? `<g fill="none" stroke="${c3}" stroke-width="7"><circle cx="520" cy="292" r="165"/><circle cx="520" cy="292" r="112" opacity=".8"/><circle cx="520" cy="292" r="58" opacity=".65"/><path d="M520 292L${x1} ${y1}M520 292L${x2} ${y2}" stroke="#fff" stroke-width="10"/><circle cx="${x1}" cy="${y1}" r="13" fill="#fff"/><circle cx="${x2}" cy="${y2}" r="13" fill="${c3}"/></g>`
+    : variant===2
+    ? `<g transform="rotate(${angle} 520 292)"><rect x="260" y="115" width="160" height="355" rx="24" fill="${c2}" opacity=".95"/><rect x="440" y="175" width="160" height="295" rx="24" fill="${c3}" opacity=".85"/><rect x="620" y="225" width="160" height="245" rx="24" fill="#fff" opacity=".85"/><path d="M280 90L500 40 735 145" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/></g>`
+    : variant===3
+    ? `<g fill="none" stroke-width="8" stroke-linecap="round"><path d="M250 160L520 90 790 160 790 405 520 485 250 405Z" stroke="${c3}"/><path d="M250 160L520 245 790 160M520 245V485" stroke="#fff" opacity=".9"/><circle cx="520" cy="245" r="48" fill="${c2}" stroke="#fff"/></g>`
+    : `<g transform="rotate(${angle} 520 292)"><path d="M520 95L720 210 720 380 520 495 320 380 320 210Z" fill="${c2}" fill-opacity=".65" stroke="${c3}" stroke-width="8"/><path d="M520 155L655 235V355L520 435 385 355V235Z" fill="none" stroke="#fff" stroke-width="8"/><circle cx="520" cy="295" r="62" fill="${c3}"/></g>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 585"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c1}"/><stop offset="1" stop-color="#071426"/></linearGradient><linearGradient id="accent" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c2}"/><stop offset="1" stop-color="${c1}"/></linearGradient><radialGradient id="glow"><stop stop-color="${c3}" stop-opacity=".55"/><stop offset="1" stop-color="${c3}" stop-opacity="0"/></radialGradient></defs><rect width="1040" height="585" fill="url(#bg)"/><circle cx="${x1}" cy="${y1}" r="270" fill="url(#glow)"/><circle cx="${x2}" cy="${y2}" r="190" fill="url(#glow)" opacity=".7"/><path d="M0 470Q260 360 520 470T1040 450V585H0Z" fill="#061326" opacity=".32"/>${art}<g fill="none" stroke="#fff" stroke-opacity=".14"><circle cx="520" cy="292" r="245"/><circle cx="520" cy="292" r="225"/></g></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+};
 const categories = {
   tv:"تلویزیون و نمایشگر", audio:"صوت و آکوستیک", smart:"اکوسیستم هوشمند",
   product:"مدیریت محصول", marketing:"بازاریابی و برند", sales:"فروش و خرده‌فروشی",
