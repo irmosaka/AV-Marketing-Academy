@@ -12,7 +12,7 @@ const cfg = window.SUPABASE_CONFIG || {};
 const supabase = cfg.url && cfg.anonKey ? createClient(cfg.url, cfg.anonKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 }) : null;
-const articleCover = a => `/images/articles/${a.category in {tv:1,audio:1,smart:1,product:1,marketing:1,sales:1,market:1,competitor:1} ? a.category : "market"}.svg`;
+const articleCover = a => `${import.meta.env.BASE_URL}images/articles/${a.category in {tv:1,audio:1,smart:1,product:1,marketing:1,sales:1,market:1,competitor:1} ? a.category : "market"}.svg`;
 const categories = {
   tv:"تلویزیون و نمایشگر", audio:"صوت و آکوستیک", smart:"اکوسیستم هوشمند",
   product:"مدیریت محصول", marketing:"بازاریابی و برند", sales:"فروش و خرده‌فروشی",
