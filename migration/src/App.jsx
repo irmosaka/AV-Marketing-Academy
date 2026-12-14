@@ -140,7 +140,7 @@ function App() {
     setSupplyLoading(true);setSupplyError("");
     try{
       const [{data:lines,error:le},{data:history,error:he}]=await Promise.all([
-        supabase.from("supply_order_lines").select("id,model_code,product_name,brand,supplier_name,order_reference,order_group,order_date,quantity,source_status,stage,shipment_id,created_at,updated_at").order("updated_at",{ascending:false}),
+        supabase.from("supply_order_lines").select("id,model_code,product_name,brand,supplier_name,order_reference,order_group,order_date,quantity,source_status,stage,shipment_id,shipment_reference,origin_location,current_location,destination_location,created_at,updated_at").order("updated_at",{ascending:false}),
         supabase.from("supply_status_history").select("id,order_line_id,from_stage,to_stage,note,changed_at,changed_by").order("changed_at",{ascending:false}).limit(80)
       ]);
       if(le)throw le;if(he)throw he;
@@ -151,7 +151,7 @@ function App() {
   useEffect(()=>{if(active==="supply-chain"&&canViewSupplyChain)loadSupply()},[active,canViewSupplyChain,loadSupply]);
   const addSupplyLine=async form=>{
     if(!canManageSupplyChain)throw new Error("مجوز ثبت اطلاعات ندارید.");
-    const payload={model_code:form.model_code.trim(),product_name:form.product_name.trim(),brand:form.brand.trim()||null,supplier_name:form.supplier_name.trim()||null,order_reference:form.order_reference.trim()||null,order_group:form.order_group.trim()||null,order_date:form.order_date||null,quantity:Number(form.quantity),source_status:form.source_status.trim()||form.stage,stage:form.stage,created_by:user.id};
+    const payload={model_code:form.model_code.trim(),product_name:form.product_name.trim(),brand:form.brand.trim()||null,supplier_name:form.supplier_name.trim()||null,order_reference:form.order_reference.trim()||null,order_group:form.order_group.trim()||null,order_date:form.order_date||null,quantity:Number(form.quantity),source_status:form.source_status.trim()||form.stage,stage:form.stage,shipment_reference:form.shipment_reference.trim()||null,origin_location:form.origin_location.trim()||null,current_location:form.current_location.trim()||null,destination_location:form.destination_location.trim()||null,created_by:user.id};
     const {error}=await supabase.from("supply_order_lines").insert(payload);
     if(error)throw error;
     await loadSupply();notify("ردیف سفارش ثبت شد.");
@@ -246,7 +246,11 @@ function parseSupplyDelimited(text){
   date:col(["orderdate","date"]),
   reference:col(["mainorder","orderreference","orderno","orderid"]),
   quantity:col(["requiredquantity","quantity","qty"]),
-  status:col(["status","stage"])
+  status:col(["status","stage"]),
+  shipment:col(["shipmentreference","shipmentref","shipment"]),
+  origin:col(["originlocation","origin","loadingport","portofloading"]),
+  current:col(["currentlocation","current","currentposition"]),
+  destination:col(["destinationlocation","destination","dischargeport","portofdischarge"])
  };
  if(ix.model<0||ix.quantity<0||ix.status<0)throw new Error("ستون‌های ضروری Code Model، Required Quantity و Status در فایل پیدا نشد.");
  const digits=v=>String(v||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٬,]/g,"").trim();
@@ -257,7 +261,7 @@ function parseSupplyDelimited(text){
   const model=r[ix.model]||"";
   if(!model||!Number.isInteger(q)||q<=0)return null;
   const product=ix.product>=0?r[ix.product]:"";
-  return {model_code:model,product_name:product||model,brand:ix.brand>=0?r[ix.brand]||null:null,supplier_name:ix.supplier>=0?r[ix.supplier]||null:null,order_reference:ix.reference>=0?r[ix.reference]||null:null,order_group:ix.group>=0?r[ix.group]||null:product||null,order_date:ix.date>=0&&/^\d{4}-\d{2}-\d{2}$/.test(r[ix.date]||"")?r[ix.date]:null,quantity:q,source_status:raw,stage:stageFor(raw)};
+  return {model_code:model,product_name:product||model,brand:ix.brand>=0?r[ix.brand]||null:null,supplier_name:ix.supplier>=0?r[ix.supplier]||null:null,order_reference:ix.reference>=0?r[ix.reference]||null:null,order_group:ix.group>=0?r[ix.group]||null:product||null,order_date:ix.date>=0&&/^\d{4}-\d{2}-\d{2}$/.test(r[ix.date]||"")?r[ix.date]:null,quantity:q,source_status:raw,stage:stageFor(raw),shipment_reference:ix.shipment>=0?r[ix.shipment]||null:null,origin_location:ix.origin>=0?r[ix.origin]||null:null,current_location:ix.current>=0?r[ix.current]||null:null,destination_location:ix.destination>=0?r[ix.destination]||null:null};
  }).filter(Boolean);
 }
 
@@ -291,8 +295,8 @@ function SupplyChainDashboard({lines,history,loading,error,canManage,onRefresh,o
   </div>
   {usingBaseline&&<div className="supply-baseline"><div className="supply-baseline-head"><div><div className="eyebrow">SOURCE DATA</div><h3>مبنای فعلی داشبورد</h3><p>۴۳ ردیف اطلاعات اولیه؛ اعداد تجمیعی بر اساس داده‌ای که قبلاً ارائه شده است.</p></div><div className="baseline-total"><strong>{SUPPLY_BASELINE.units.toLocaleString("fa-IR")}</strong><small>واحد · {SUPPLY_BASELINE.lines.toLocaleString("fa-IR")} ردیف</small></div></div><div className="baseline-grid">{SUPPLY_BASELINE.stages.map(x=><div className="baseline-item" key={x.id}><span>{x.label}</span><b>{x.units.toLocaleString("fa-IR")}</b><small>{x.lines.toLocaleString("fa-IR")} ردیف · {x.share}</small></div>)}</div></div>}
   <div className="supply-panel shipment-overview"><div className="supply-panel-head"><div><div className="eyebrow">SHIPMENT OPERATIONS</div><h3>نمای عملیاتی محموله‌ها</h3><p className="supply-muted">هر کارت یک محموله یا گروه سفارش مرتبط است؛ برای دیدن جزئیات، کارت را باز کنید.</p></div><span className="route-legend"><i/> وضعیت ثبت‌شده</span></div>
-   <div className="shipment-grid">{(usingBaseline?SUPPLY_BASELINE.stages.map(st=>({key:"baseline-"+st.id,stage:st.id,lines:st.lines,quantity:st.units,baseline:true,reference:st.label,items:[]})):Object.values(lines.reduce((acc,line)=>{const key=line.shipment_id||line.order_reference||line.model_code;const k=String(key||line.id);if(!acc[k])acc[k]={key:k,stage:line.stage,lines:0,quantity:0,baseline:false,reference:line.order_reference||line.shipment_id||line.model_code,items:[]};acc[k].lines++;acc[k].quantity+=Number(line.quantity||0);acc[k].items.push(line);if(acc[k].items.length===1)acc[k].stage=line.stage;return acc;},{}))).map((ship,i)=><ShipmentCard key={ship.key} shipment={ship} index={i} onStage={onStage} canManage={canManage}/>)}</div>
-   <div className="route-foot"><span>{usingBaseline?"تجمیع مبنای اولیه · ۴۳ ردیف":"گروه‌بندی بر اساس شناسه محموله، مرجع سفارش یا کد مدل"}</span><span>«در حال حمل» فقط وضعیت عملیاتی است؛ موقعیت‌یابی یا رهگیری انجام نمی‌شود.</span></div>
+   {usingBaseline?<div className="shipment-data-empty"><b>جزئیات محموله‌ها در پایگاه داده ثبت نشده است.</b><p>اطلاعات مبنا فقط جمع‌های کل و وضعیت‌های تجمیعی را دارد؛ از آن نمی‌توان کد مدل، برند، تعداد هر محموله یا محل آن را استخراج کرد. برای نمایش کارت‌های واقعی، ردیف‌های تفکیکی باید وارد شوند.</p></div>:<div className="shipment-grid">{Object.values(lines.reduce((acc,line)=>{const key=line.shipment_reference||line.shipment_id||line.id;const k=String(key);if(!acc[k])acc[k]={key:k,reference:line.shipment_reference||line.order_reference||"بدون شماره محموله",items:[]};acc[k].items.push(line);return acc;},{})).map((ship,i)=><ShipmentCard key={ship.key} shipment={ship} index={i} onStage={onStage} canManage={canManage}/>)}</div>}
+   <div className="route-foot"><span>{usingBaseline?"تجمیع مبنای اولیه · ۴۳ ردیف":"هر کارت بر اساس شناسه محموله؛ ردیف بدون شناسه جداگانه نمایش داده می‌شود"}</span><span>«در حال حمل» فقط وضعیت عملیاتی است؛ موقعیت‌یابی یا رهگیری انجام نمی‌شود.</span></div>
   </div>
   {showForm&&<div className="supply-panel supply-form-panel"><div className="supply-panel-head"><div><div className="eyebrow">NEW ORDER LINE</div><h3>ثبت ردیف سفارش جدید</h3></div><button className="supply-ghost" onClick={()=>setShowForm(false)}>بستن ×</button></div>
    <form className="supply-form" onSubmit={submit}>
@@ -301,6 +305,10 @@ function SupplyChainDashboard({lines,history,loading,error,canManage,onRefresh,o
     <label>برند<input name="brand" placeholder="برند"/></label>
     <label>تأمین‌کننده<input name="supplier_name" placeholder="در صورت نامشخص خالی بگذارید"/></label>
     <label>شماره سفارش<input name="order_reference" placeholder="شماره یا مرجع سفارش"/></label>
+    <label>شناسه محموله<input name="shipment_reference" placeholder="شماره محموله / کانتینر"/></label>
+    <label>مبدأ / بندر بارگیری<input name="origin_location" placeholder="مثلاً بندر مبدأ"/></label>
+    <label>موقعیت فعلی اعلام‌شده<input name="current_location" placeholder="مثلاً بندرعباس / دریا / گمرک"/></label>
+    <label>مقصد نهایی<input name="destination_location" placeholder="مثلاً انبار مرکزی"/></label>
     <label>گروه محصول<input name="order_group" placeholder="گروه"/></label>
     <label>تاریخ سفارش<input name="order_date" type="date"/></label>
     <label>تعداد<input name="quantity" type="number" min="1" step="1" required placeholder="تعداد"/></label>
@@ -322,29 +330,38 @@ function SupplyChainDashboard({lines,history,loading,error,canManage,onRefresh,o
 
 function ShipmentCard({shipment,index,onStage,canManage}){
  const [open,setOpen]=useState(false);
- const stage=SUPPLY_STAGES.find(x=>x.id===shipment.stage)||SUPPLY_STAGES[0];
- const stageIndex=SUPPLY_STAGES.findIndex(x=>x.id===shipment.stage);
- const scene=shipment.stage==="in_transit"?"vessel":shipment.stage==="iran_port"||shipment.stage==="origin_yard"?"port":shipment.stage==="customs"||shipment.stage==="released"?"customs":shipment.stage==="inland_transport"?"truck":shipment.stage==="delivered"?"delivered":shipment.stage==="in_production"||shipment.stage==="production_plan"||shipment.stage==="production_complete"?"factory":"warehouse";
- return <article className={"shipment-card scene-"+scene+(open?" expanded":"")}>
+ const items=shipment.items||[];
+ const stages=[...new Set(items.map(x=>x.stage))];
+ const stage=stages.length===1?SUPPLY_STAGES.find(x=>x.id===stages[0]):null;
+ const total=items.reduce((n,x)=>n+Number(x.quantity||0),0);
+ const brands=[...new Set(items.map(x=>x.brand).filter(Boolean))];
+ const models=[...new Set(items.map(x=>x.model_code).filter(Boolean))];
+ const location=[...new Set(items.map(x=>x.current_location).filter(Boolean))];
+ const origins=[...new Set(items.map(x=>x.origin_location).filter(Boolean))];
+ const destinations=[...new Set(items.map(x=>x.destination_location).filter(Boolean))];
+ return <article className={"shipment-card"+(open?" expanded":"")}>
   <button className="shipment-card-head" onClick={()=>setOpen(v=>!v)} aria-expanded={open}>
-   <span className="shipment-number">{String(index+1).padStart(2,"0")}</span><span className="shipment-head-copy"><b>{shipment.reference||"محموله بدون مرجع"}</b><small>{shipment.lines.toLocaleString("fa-IR")} ردیف سفارش · {shipment.quantity.toLocaleString("fa-IR")} واحد</small></span><span className={"shipment-status status-"+shipment.stage}>{stage.label}</span><span className="shipment-chevron">{open?"−":"＋"}</span>
+   <span className="shipment-number">{String(index+1).padStart(2,"0")}</span>
+   <span className="shipment-head-copy"><b>{shipment.reference}</b><small>{items.length.toLocaleString("fa-IR")} ردیف کالا · {total.toLocaleString("fa-IR")} دستگاه</small></span>
+   <span className="shipment-status">{stage?stage.label:stages.length>1?"دارای چند وضعیت":"وضعیت نامشخص"}</span>
+   <span className="shipment-chevron">{open?"−":"＋"}</span>
   </button>
-  <div className={"shipment-scene "+scene}>
-   <div className="scene-sky"><span className="scene-sun"/></div>
-   {scene==="port"&&<><div className="scene-crane crane-a"/><div className="scene-crane crane-b"/><div className="scene-flag"><i/><b>🇮🇷</b></div><div className="scene-dock"/><div className="scene-water"/></>}
-   {scene==="vessel"&&<><div className="scene-cloud cloud-a"/><div className="scene-cloud cloud-b"/><div className="scene-waves"/><div className="scene-ship"><span/><i/><b/></div><div className="scene-route-glow"/></>}
-   {scene==="customs"&&<><div className="scene-building"><b>گمرک</b><i/><i/><i/></div><div className="scene-barrier"/></>}
-   {scene==="truck"&&<><div className="scene-road"/><div className="scene-truck"><b/><i/><i/></div></>}
-   {scene==="delivered"&&<><div className="scene-home">⌂</div><div className="scene-check">✓</div></>}
-   {scene==="factory"&&<><div className="scene-factory"><i/><i/><b/></div><div className="scene-smoke"/></>}
-   {scene==="warehouse"&&<div className="scene-warehouse"><i/><i/><i/></div>}
-   <div className="scene-caption"><b>{scene==="port"?"بندر و محوطه عملیاتی":scene==="vessel"?"حمل دریایی":scene==="customs"?"فرآیند گمرکی":scene==="truck"?"حمل داخلی":scene==="delivered"?"تحویل نهایی":scene==="factory"?"برنامه و تولید":"آماده‌سازی سفارش"}</b><small>{stage.label}</small></div>
+  <div className="shipment-summary-grid">
+   <div><small>برند</small><b>{brands.join("، ")||"ثبت نشده"}</b></div>
+   <div><small>کد مدل</small><b dir="ltr">{models.length<=2?models.join("، "):models.length+" مدل"}</b></div>
+   <div><small>تعداد کل</small><b>{total.toLocaleString("fa-IR")} دستگاه</b></div>
+   <div><small>موقعیت فعلی اعلام‌شده</small><b>{location.join("، ")||"ثبت نشده"}</b></div>
   </div>
-  <div className="shipment-progress"><div className="shipment-progress-track"><i style={{width:Math.max(5,((stageIndex+1)/SUPPLY_STAGES.length)*100)+"%"}}/></div><small>مرحله {Math.max(1,stageIndex+1)} از {SUPPLY_STAGES.length}</small></div>
-  {open&&<div className="shipment-details"><div className="shipment-detail-stats"><span><small>ردیف سفارش</small><b>{shipment.lines.toLocaleString("fa-IR")}</b></span><span><small>تعداد واحد</small><b>{shipment.quantity.toLocaleString("fa-IR")}</b></span><span><small>مرجع</small><b>{shipment.reference||"—"}</b></span></div>
-   {canManage&&!shipment.baseline&&shipment.items.length>0&&<label className="shipment-stage-edit">تغییر مرحله محموله<select value={shipment.stage} onChange={async e=>{for(const line of shipment.items){if(line.stage!==e.target.value)await onStage(line,e.target.value)}}}>{SUPPLY_STAGES.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label>}
-   {shipment.items.length>0&&<div className="shipment-line-list">{shipment.items.map(line=><div key={line.id}><b>{line.model_code}</b><span>{line.product_name}</span><strong>{Number(line.quantity).toLocaleString("fa-IR")}</strong></div>)}</div>}
-   {shipment.baseline&&<p className="baseline-explain">این کارت خلاصه تجمیعی وضعیت در داده اولیه است؛ شناسه و مشخصات تفکیکی محموله در اطلاعات مرجع موجود نیست.</p>}
+  {open&&<div className="shipment-details">
+   <div className="shipment-detail-stats">
+    <span><small>مبدأ / بندر بارگیری</small><b>{origins.join("، ")||"ثبت نشده"}</b></span>
+    <span><small>مقصد نهایی</small><b>{destinations.join("، ")||"ثبت نشده"}</b></span>
+    <span><small>تعداد ردیف کالا</small><b>{items.length.toLocaleString("fa-IR")}</b></span>
+   </div>
+   <div className="shipment-line-list">{items.map(line=><div className="shipment-product-row" key={line.id}>
+    <b dir="ltr">{line.model_code}</b><span>{line.brand||"برند نامشخص"} · {line.product_name||"—"}</span><strong>{Number(line.quantity).toLocaleString("fa-IR")} دستگاه</strong>
+    <small>مرحله: {stageLabel(line.stage)}</small><small>موقعیت: {line.current_location||"ثبت نشده"}</small><small>مرجع سفارش: {line.order_reference||"—"}</small>
+   </div>)}</div>
   </div>}
  </article>
 }
