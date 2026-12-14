@@ -10,3 +10,6 @@
 @media(max-width:900px){.filter-row{grid-template-columns:1fr}.category-nav{width:100%}}
 @media(max-width:700px){.filter-row{display:grid;grid-template-columns:1fr;gap:10px}.category-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.category-nav button{width:100%;min-width:0;padding:8px 7px;font-size:11px}}
 @media(max-width:380px){.category-nav{grid-template-columns:1fr 1fr}.category-nav button{font-size:10px}}
+
+/* Editorial covers for every knowledge article */
+.article-card{overflow:hidden;padding:0!important}.article-cover{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:18px 18px 0 0;border-bottom:1px solid #6d9dcc44}.article-card>.topic-tag,.article-card>h3,.article-card>p,.article-card>.card-meta{margin-left:20px;margin-right:20px}.article-card>.topic-tag{margin-top:16px}.article-card>h3{margin-top:12px}.article-card>.card-meta{margin-bottom:18px}.reader-cover{display:block;width:100%;max-height:340px;aspect-ratio:16/9;object-fit:cover;border-radius:18px;margin:0 0 22px;border:1px solid #7da8df55}
