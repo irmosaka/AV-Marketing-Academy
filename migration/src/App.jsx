@@ -210,6 +210,13 @@ const SUPPLY_STAGES=[
  {id:"delivered",label:"تحویل مقصد",raw:""}
 ];
 const stageLabel=id=>SUPPLY_STAGES.find(s=>s.id===id)?.label||id||"نامشخص";
+const SUPPLY_BASELINE={asOf:"۱۴۰۵/۰۹/۲۳",lines:43,units:202080,stages:[
+ {id:"awaiting_action",label:"No Action",lines:17,units:59000,share:"29.2%"},
+ {id:"production_plan",label:"On Production Plan",lines:13,units:52000,share:"25.7%"},
+ {id:"origin_yard",label:"CY",lines:4,units:31000,share:"15.3%"},
+ {id:"in_transit",label:"In way",lines:8,units:59000,share:"29.2%"},
+ {id:"customs",label:"Customs",lines:1,units:1080,share:"0.5%"}
+]};
 function SupplyChainDashboard({lines,history,loading,error,canManage,onRefresh,onAdd,onStage}){
  const [filter,setFilter]=useState("all"),[query,setQuery]=useState(""),[showForm,setShowForm]=useState(false),[saving,setSaving]=useState(false),[formError,setFormError]=useState("");
  const totalQty=lines.reduce((n,x)=>n+Number(x.quantity||0),0);
@@ -229,6 +236,7 @@ function SupplyChainDashboard({lines,history,loading,error,canManage,onRefresh,o
    <div className="supply-kpi"><small>در جریان زنجیره</small><strong>{active.toLocaleString("fa-IR")}</strong><span>ردیف فعال</span></div>
    <div className="supply-kpi"><small>تحویل‌شده</small><strong>{count("delivered").toLocaleString("fa-IR")}</strong><span>Delivered</span></div>
   </div>
+  <div className="supply-baseline"><div className="supply-baseline-head"><div><div className="eyebrow">REFERENCE SNAPSHOT</div><h3>مبنای اولیه اطلاعات سفارش‌ها</h3><p>خلاصه داده‌ای که قبلاً ارائه شده؛ تا زمان ورود ردیف‌ها به پایگاه داده، مستقل از شاخص‌های زنده نمایش داده می‌شود.</p></div><div className="baseline-total"><strong>{SUPPLY_BASELINE.units.toLocaleString("fa-IR")}</strong><small>واحد · {SUPPLY_BASELINE.lines.toLocaleString("fa-IR")} ردیف</small></div></div><div className="baseline-grid">{SUPPLY_BASELINE.stages.map(x=><div className="baseline-item" key={x.id}><span>{x.label}</span><b>{x.units.toLocaleString("fa-IR")}</b><small>{x.lines.toLocaleString("fa-IR")} ردیف · {x.share}</small></div>)}</div><div className="baseline-note">Snapshot مرجع · سهم‌ها بر اساس تعداد واحد محاسبه شده‌اند · داده زنده هنوز از پایگاه داده خوانده نشده است.</div></div>
   <div className="supply-panel"><div className="supply-panel-head"><div><div className="eyebrow">END-TO-END FLOW</div><h3>مسیر حرکت سفارش</h3></div><span className="supply-muted">تعداد ردیف در هر مرحله</span></div>
    <div className="supply-flow">{SUPPLY_STAGES.map((st,i)=><button key={st.id} className={filter===st.id?"supply-stage active":"supply-stage"} onClick={()=>setFilter(filter===st.id?"all":st.id)}><span className="stage-index">{String(i+1).padStart(2,"0")}</span><b>{count(st.id).toLocaleString("fa-IR")}</b><small>{st.label}</small><i style={{width:(lines.length?Math.max(3,qty(st.id)/Math.max(totalQty,1)*100):3)+"%"}}/></button>)}</div>
   </div>
