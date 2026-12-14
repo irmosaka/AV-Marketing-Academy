@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 585" role="img" aria-label="مبانی و دانش عمومی">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#173d82"/><stop offset=".55" stop-color="#263b78"/><stop offset="1" stop-color="#542b83"/></linearGradient>
+ <linearGradient id="page" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3c4"/><stop offset="1" stop-color="#9de8ef"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#ffcf70" stop-opacity=".8"/><stop offset="1" stop-color="#ffcf70" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1040" height="585" fill="url(#bg)"/>
+<circle cx="790" cy="135" r="290" fill="url(#halo)"/>
+<circle cx="230" cy="500" r="250" fill="#23c6c8" opacity=".13"/>
+<g opacity=".22" fill="none" stroke="#b8d7ff" stroke-width="3">
+ <path d="M75 110h190M75 135h125M790 460h180M835 485h135"/>
+ <circle cx="150" cy="260" r="78"/><circle cx="150" cy="260" r="52"/>
+ <path d="M150 182v-35m0 226v-35m-78-78H37m226 0h-35"/>
+</g>
+<g transform="translate(300 125)">
+ <path d="M0 65Q115 5 220 70v260Q110 205 0 270Z" fill="url(#page)" stroke="#fff" stroke-width="9" stroke-linejoin="round"/>
+ <path d="M220 70Q325 5 440 65v205Q330 205 220 330Z" fill="#f8fbff" stroke="#fff" stroke-width="9" stroke-linejoin="round"/>
+ <path d="M220 70v260" stroke="#6079a9" stroke-width="8"/>
+ <g fill="none" stroke-linecap="round" stroke-width="9">
+  <path d="M42 110h125M42 145h145M42 180h112M42 215h130" stroke="#3689b8"/>
+  <path d="M275 110h120M275 145h135M275 180h115M275 215h125" stroke="#7b67bd"/>
+ </g>
+ <path d="M220 20c-56 0-91-39-91-88 0-54 42-93 91-93s91 39 91 93c0 49-35 88-91 88Z" transform="translate(0 0)" fill="#ffb84d" stroke="#fff1c8" stroke-width="8"/>
+ <path d="M185 -65q35-45 70 0M195 5h50M199 25h42" fill="none" stroke="#8c4c9f" stroke-width="10" stroke-linecap="round"/>
+ <path d="M220 -160v-30m-110 72-22-22m242 22 22-22" stroke="#ffe8a6" stroke-width="9" stroke-linecap="round"/>
+</g>
+<g fill="#4fe0d0"><circle cx="825" cy="120" r="13"/><circle cx="900" cy="210" r="9"/><circle cx="745" cy="470" r="11"/></g>
+<g fill="none" stroke="#62d8ef" stroke-width="5" opacity=".8"><path d="M825 120l75 90-155 260"/><path d="M745 470l-80-40"/></g>
+</svg>
