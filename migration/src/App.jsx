@@ -294,6 +294,7 @@ function SupplyChainDashboard({lines,history,loading,error,canManage,onRefresh,o
    <div className="supply-kpi"><small>تحویل‌شده</small><strong>{count("delivered").toLocaleString("fa-IR")}</strong><span>Delivered</span></div>
   </div>
   <SupplyRoute lines={lines} baseline={usingBaseline}/>
+  <ModelStageFinder lines={lines}/>
   {usingBaseline&&<div className="supply-baseline"><div className="supply-baseline-head"><div><div className="eyebrow">SOURCE DATA</div><h3>مبنای فعلی داشبورد</h3><p>۴۳ ردیف اطلاعات اولیه؛ اعداد تجمیعی بر اساس داده‌ای که قبلاً ارائه شده است.</p></div><div className="baseline-total"><strong>{SUPPLY_BASELINE.units.toLocaleString("fa-IR")}</strong><small>واحد · {SUPPLY_BASELINE.lines.toLocaleString("fa-IR")} ردیف</small></div></div><div className="baseline-grid">{SUPPLY_BASELINE.stages.map(x=><div className="baseline-item" key={x.id}><span>{x.label}</span><b>{x.units.toLocaleString("fa-IR")}</b><small>{x.lines.toLocaleString("fa-IR")} ردیف · {x.share}</small></div>)}</div></div>}
   <div className="supply-panel shipment-overview"><div className="supply-panel-head"><div><div className="eyebrow">SHIPMENT OPERATIONS</div><h3>نمای عملیاتی محموله‌ها</h3><p className="supply-muted">هر کارت یک محموله یا گروه سفارش مرتبط است؛ برای دیدن جزئیات، کارت را باز کنید.</p></div><span className="route-legend"><i/> وضعیت ثبت‌شده</span></div>
    {usingBaseline?<div className="shipment-data-empty"><b>جزئیات محموله‌ها در پایگاه داده ثبت نشده است.</b><p>اطلاعات مبنا فقط جمع‌های کل و وضعیت‌های تجمیعی را دارد؛ از آن نمی‌توان کد مدل، برند، تعداد هر محموله یا محل آن را استخراج کرد. برای نمایش کارت‌های واقعی، ردیف‌های تفکیکی باید وارد شوند.</p></div>:<div className="shipment-grid">{Object.values(lines.reduce((acc,line)=>{const key=line.shipment_reference||line.shipment_id||line.id;const k=String(key);if(!acc[k])acc[k]={key:k,reference:line.shipment_reference||line.order_reference||"بدون شماره محموله",items:[]};acc[k].items.push(line);return acc;},{})).map((ship,i)=><ShipmentCard key={ship.key} shipment={ship} index={i} onStage={onStage} canManage={canManage}/>)}</div>}
@@ -328,6 +329,24 @@ function SupplyChainDashboard({lines,history,loading,error,canManage,onRefresh,o
  </div>;
 }
 
+
+function ModelStageFinder({lines}){
+ const [term,setTerm]=useState("");
+ const q=term.trim().toLowerCase();
+ const matches=q?lines.filter(x=>[x.model_code,x.product_name,x.brand,x.order_reference,x.shipment_reference].filter(Boolean).join(" ").toLowerCase().includes(q)): [];
+ return <section className="model-stage-finder">
+  <div className="model-finder-head"><div><div className="eyebrow">MODEL-LEVEL OPERATIONAL STATUS</div><h3>وضعیت عملیاتی به تفکیک مدل</h3><p>کد مدل را جست‌وجو کن تا مرحله فعلی آن روی مسیر عملیات مشخص شود.</p></div>
+   <div className="model-finder-search"><span>⌕</span><input value={term} onChange={e=>setTerm(e.target.value)} placeholder="مثلاً DM5000 یا کد مدل…" aria-label="جست‌وجوی کد مدل"/></div>
+  </div>
+  {!q?<div className="model-finder-empty"><b>جست‌وجوی مدل</b><span>برای مشاهده مرحله دقیق هر محصول، کد مدل را وارد کن.</span></div>:
+   !matches.length?<div className="model-finder-empty model-not-found"><b>برای «{term}» رکورد تفصیلی پیدا نشد.</b><span>{lines.length?"این کد در ردیف‌های ثبت‌شده وجود ندارد.":"هنوز ردیف تفصیلی محموله‌ها وارد پایگاه داده نشده؛ بنابراین مرحله DM5000 یا هر مدل دیگری قابل تأیید نیست."}</span></div>:
+   <div className="model-result-list">{matches.map((line,i)=>{const activeIndex=SUPPLY_STAGES.findIndex(s=>s.id===line.stage);const activeStage=SUPPLY_STAGES[activeIndex];return <article className="model-result" key={line.id||i}>
+    <div className="model-result-top"><div><small>{line.brand||"برند ثبت نشده"} · {line.product_name||"محصول"}</small><b dir="ltr">{line.model_code||"بدون کد مدل"}</b></div><div className="model-current"><small>مرحله فعلی</small><strong>{activeStage?.label||"وضعیت نامشخص"}</strong></div></div>
+    <div className="model-route" aria-label="مسیر عملیاتی مدل">{SUPPLY_STAGES.map((stage,index)=><div key={stage.id} className={"model-route-step "+(index<activeIndex?"passed":index===activeIndex?"current":"pending")}><span className="model-route-node"><i/></span><small>{stage.label}</small></div>)}</div>
+    <div className="model-result-meta"><span>تعداد: <b>{Number(line.quantity||0).toLocaleString("fa-IR")}</b></span><span>مبدأ: <b>{line.origin_location||"ثبت نشده"}</b></span><span>موقعیت اعلام‌شده: <b>{line.current_location||"ثبت نشده"}</b></span><span>مقصد: <b>{line.destination_location||"ثبت نشده"}</b></span></div>
+   </article>})}</div>}
+ </section>;
+}
 
 function SupplyRoute({lines,baseline}){
  const known=baseline?SUPPLY_BASELINE.stages:SUPPLY_STAGES.map(s=>({id:s.id,lines:lines.filter(x=>x.stage===s.id).length,units:lines.filter(x=>x.stage===s.id).reduce((n,x)=>n+Number(x.quantity||0),0)}));
