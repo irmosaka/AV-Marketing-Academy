@@ -222,19 +222,19 @@ const stageLabel=id=>SUPPLY_STAGES.find(s=>s.id===id)?.label||id||"نامشخص"
 
 function parseSupplyDelimited(text){
  const first=(text.split(/\r?\n/)[0]||"");
- const delimiter=first.includes("\\t")?"\\t":",";
+ const delimiter=first.includes("\t")?"\t":",";
  const rows=[];let row=[],cell="",quoted=false;
  for(let i=0;i<text.length;i++){
   const ch=text[i],next=text[i+1];
   if(ch==='"'&&quoted&&next==='"'){cell+='"';i++;continue;}
   if(ch==='"'){quoted=!quoted;continue;}
   if(ch===delimiter&&!quoted){row.push(cell.trim());cell="";continue;}
-  if((ch==="\\n"||ch==="\\r")&&!quoted){if(ch==="\\r"&&next==="\\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);row=[];cell="";continue;}
+  if((ch==="\n"||ch==="\r")&&!quoted){if(ch==="\r"&&next==="\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);row=[];cell="";continue;}
   cell+=ch;
  }
  row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);
  if(rows.length<2)throw new Error("فایل باید یک سطر عنوان و حداقل یک ردیف داده داشته باشد.");
- const norm=v=>String(v||"").toLowerCase().replace(/[\\s_\\-\\/]+/g,"").replace(/[()]/g,"");
+ const norm=v=>String(v||"").toLowerCase().replace(/[\s_\-\/]+/g,"").replace(/[()]/g,"");
  const headers=rows[0].map(norm);
  const col=terms=>headers.findIndex(h=>terms.some(t=>h.includes(t)));
  const ix={
@@ -257,7 +257,7 @@ function parseSupplyDelimited(text){
   const model=r[ix.model]||"";
   if(!model||!Number.isInteger(q)||q<=0)return null;
   const product=ix.product>=0?r[ix.product]:"";
-  return {model_code:model,product_name:product||model,brand:ix.brand>=0?r[ix.brand]||null:null,supplier_name:ix.supplier>=0?r[ix.supplier]||null:null,order_reference:ix.reference>=0?r[ix.reference]||null:null,order_group:ix.group>=0?r[ix.group]||null:product||null,order_date:ix.date>=0&&/^\\d{4}-\\d{2}-\\d{2}$/.test(r[ix.date]||"")?r[ix.date]:null,quantity:q,source_status:raw,stage:stageFor(raw)};
+  return {model_code:model,product_name:product||model,brand:ix.brand>=0?r[ix.brand]||null:null,supplier_name:ix.supplier>=0?r[ix.supplier]||null:null,order_reference:ix.reference>=0?r[ix.reference]||null:null,order_group:ix.group>=0?r[ix.group]||null:product||null,order_date:ix.date>=0&&/^\d{4}-\d{2}-\d{2}$/.test(r[ix.date]||"")?r[ix.date]:null,quantity:q,source_status:raw,stage:stageFor(raw)};
  }).filter(Boolean);
 }
 
