@@ -250,7 +250,7 @@ function parseSupplyDelimited(text){
  };
  if(ix.model<0||ix.quantity<0||ix.status<0)throw new Error("ستون‌های ضروری Code Model، Required Quantity و Status در فایل پیدا نشد.");
  const digits=v=>String(v||"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٬,]/g,"").trim();
- const stageFor=v=>{const x=String(v||"").trim().toLowerCase();if(x==="no action")return "awaiting_action";if(x==="on production plan")return "production_plan";if(x==="cy")return "origin_yard";if(x==="in way"||x==="in transit")return "in_transit";if(x==="customs")return "customs";return "awaiting_action";};
+ const stageFor=v=>{const x=String(v||"").trim().toLowerCase();if(x==="no action")return "awaiting_action";if(x==="on production plan"||x==="production plan")return "production_plan";if(x==="in production")return "in_production";if(x==="production complete"||x==="production completed")return "production_complete";if(x==="cy"||x==="container yard")return "origin_yard";if(x==="on board"||x==="loaded on vessel")return "on_board";if(x==="in way"||x==="in transit")return "in_transit";if(x==="iran port"||x==="port iran")return "iran_port";if(x==="customs")return "customs";if(x==="released"||x==="customs released")return "released";if(x==="inland transport")return "inland_transport";if(x==="delivered")return "delivered";throw new Error("وضعیت منبع در فایل شناخته نشد: "+v);};
  return rows.slice(1).map(r=>{
   const raw=r[ix.status]||"";
   const q=Number(digits(r[ix.quantity]));
