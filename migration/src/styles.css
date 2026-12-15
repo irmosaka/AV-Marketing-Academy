@@ -542,7 +542,7 @@ body{background:#030b19}
 /* AV Intelligence visual and account enhancements */
 .av-hero{background-image:linear-gradient(90deg,rgba(3,10,24,.08) 0%,rgba(3,10,24,.12) 48%,rgba(3,10,24,.78) 100%),url("/AV-Marketing-Academy/images/av-intelligence-hero.webp");background-size:cover;background-position:center 52%;border:1px solid #1b4e7a;box-shadow:inset 0 0 65px #00152b88,0 16px 36px #0006}
 .av-hero:before{background:linear-gradient(90deg,transparent 35%,rgba(3,10,24,.12) 55%,rgba(3,10,24,.78) 100%)}
-.av-hero:after,.av-harbor{display:none!important}.av-hero-copy{margin-right:auto;max-width:530px;text-shadow:0 2px 14px #000}
+.av-hero:after,.av-harbor{display:none!important}.av-hero-copy{margin-right:0;margin-left:auto;max-width:530px;text-shadow:0 2px 14px #000}
 .av-topbar{position:relative;z-index:3}.av-profile-link{border:0;background:transparent;color:inherit;text-align:right;cursor:pointer}
 .av-avatar{overflow:hidden;border:1px solid #4e9edc;background:linear-gradient(145deg,#3675a9,#122e4b);color:white;cursor:pointer}.av-avatar img,.toolbar-profile img{width:100%;height:100%;object-fit:cover}
 .theme-select{padding:8px 11px;border:1px solid #42698c;border-radius:12px;background:#0a1d32;color:#dcecff;font:inherit;font-size:11px;cursor:pointer}
@@ -574,3 +574,31 @@ body{background:#030b19}
 [data-theme="light"] .toolbar-profile{background:#fff;color:#274663;border-color:#c5d5e4}
 [data-theme="light"] .page-footer{color:#6b849b!important}
 @media(max-width:700px){.profile-card{padding:17px}.profile-fields{grid-template-columns:1fr}.av-hero{background-position:34% center}.av-hero-copy{max-width:78%}.theme-select{max-width:112px}}
+
+/* Complete light-theme surfaces for the existing portal modules */
+[data-theme="light"] .main-content{color:#243d55}
+[data-theme="light"] .section-head h2,[data-theme="light"] .section-head h3{color:#1d3852}
+[data-theme="light"] .section-head p,[data-theme="light"] .muted{color:#617b95}
+[data-theme="light"] .article-card,[data-theme="light"] .document-row,[data-theme="light"] .widget,[data-theme="light"] .table-wrap,[data-theme="light"] .modal-panel{background:#fff!important;border-color:#c8d8e7!important;color:#29445e}
+[data-theme="light"] .article-card h3,[data-theme="light"] .document-row b,[data-theme="light"] .widget strong,[data-theme="light"] .modal-head h2{color:#1d3b58}
+[data-theme="light"] .article-card p,[data-theme="light"] .document-row small,[data-theme="light"] .widget p{color:#617b95}
+[data-theme="light"] .table-wrap table{color:#29445e}
+[data-theme="light"] .table-wrap th{background:#e8f1f8!important;color:#315572!important}
+[data-theme="light"] .table-wrap td{color:#29445e;border-color:#d8e4ef}
+[data-theme="light"] .modal-backdrop{background:#18344c66}
+[data-theme="light"] .modal-head{border-color:#d5e1ec}
+[data-theme="light"] .editor-form input,[data-theme="light"] .editor-form textarea,[data-theme="light"] .editor-form select{background:#fff!important;color:#243d55!important;border-color:#c2d3e2!important}
+[data-theme="light"] .category-nav button{background:#fff;color:#385874;border-color:#c3d5e5}
+[data-theme="light"] .category-nav button.active{background:#2b659d;color:#fff}
+[data-theme="light"] .auth-layout{background:#edf3f9}
+[data-theme="light"] .auth-card{background:#fff!important;color:#243d55}
+[data-theme="light"] .auth-card h2{color:#1d3b58}
+[data-theme="light"] .auth-card input{background:#f8fbff;color:#203b55;border-color:#c7d7e5}
+[data-theme="light"] .toolbar{color:#31516d}
+[data-theme="light"] .reader-content{color:#304a63}
+[data-theme="light"] .reader-content h1,[data-theme="light"] .reader-content h2,[data-theme="light"] .reader-content h3{color:#1e3d59}
+[data-theme="light"] .supply-panel,[data-theme="light"] .supply-kpi,[data-theme="light"] .supply-hero,[data-theme="light"] .supply-baseline{background:linear-gradient(145deg,#fff,#edf4fa)!important;border-color:#c7d8e7!important;color:#29445e}
+[data-theme="light"] .supply-panel h3,[data-theme="light"] .supply-kpi strong,[data-theme="light"] .supply-toolbar h2{color:#1d3b58}
+[data-theme="light"] .supply-panel p,[data-theme="light"] .supply-kpi small,[data-theme="light"] .supply-kpi span{color:#607b95}
+[data-theme="light"] .supply-table th{background:#e7f0f7;color:#315572}
+[data-theme="light"] .supply-table td{color:#29445e}
