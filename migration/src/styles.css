@@ -538,3 +538,39 @@ body{background:#030b19}
  .av-update b{white-space:normal;line-height:1.7}
 }
 @media(prefers-reduced-motion:reduce){.av-ship{animation:none}}
+
+/* AV Intelligence visual and account enhancements */
+.av-hero{background-image:linear-gradient(90deg,rgba(3,10,24,.08) 0%,rgba(3,10,24,.12) 48%,rgba(3,10,24,.78) 100%),url("/AV-Marketing-Academy/images/av-intelligence-hero.webp");background-size:cover;background-position:center 52%;border:1px solid #1b4e7a;box-shadow:inset 0 0 65px #00152b88,0 16px 36px #0006}
+.av-hero:before{background:linear-gradient(90deg,transparent 35%,rgba(3,10,24,.12) 55%,rgba(3,10,24,.78) 100%)}
+.av-hero:after,.av-harbor{display:none!important}.av-hero-copy{margin-right:auto;max-width:530px;text-shadow:0 2px 14px #000}
+.av-topbar{position:relative;z-index:3}.av-profile-link{border:0;background:transparent;color:inherit;text-align:right;cursor:pointer}
+.av-avatar{overflow:hidden;border:1px solid #4e9edc;background:linear-gradient(145deg,#3675a9,#122e4b);color:white;cursor:pointer}.av-avatar img,.toolbar-profile img{width:100%;height:100%;object-fit:cover}
+.theme-select{padding:8px 11px;border:1px solid #42698c;border-radius:12px;background:#0a1d32;color:#dcecff;font:inherit;font-size:11px;cursor:pointer}
+.toolbar-profile{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #4b7395;border-radius:11px;background:#102942;color:#dcecff;font-size:11px;cursor:pointer}.toolbar-profile img{width:23px;height:23px;border-radius:50%}
+.profile-page{display:grid;gap:16px;max-width:950px}.profile-card{padding:25px;border:1px solid #456b8c66;border-radius:20px;background:linear-gradient(145deg,#10253b,#0a1a2c);box-shadow:0 18px 45px #0003}
+.profile-identity{display:flex;align-items:center;gap:18px;padding-bottom:22px;border-bottom:1px solid #5b7d9a33}
+.profile-avatar{display:grid;place-items:center;overflow:hidden;width:94px;height:94px;border:2px solid #42a8e8;border-radius:50%;background:#163958;color:#a8e0ff;font-size:35px;font-weight:800;box-shadow:0 0 24px #1688d833}.profile-avatar img{width:100%;height:100%;object-fit:cover}
+.profile-identity h3{margin:0 0 5px;color:#eff7ff;font-size:18px}.profile-identity p{margin:0 0 12px;color:#91aac4;font-size:11px}
+.upload-avatar{display:inline-flex;align-items:center;padding:8px 12px;border:1px solid #2c83c0;border-radius:10px;background:#0c3152;color:#b9e5ff;font-size:11px;cursor:pointer}.upload-avatar input{display:none}
+.profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:22px}.profile-fields label{display:grid;gap:7px;color:#9eb8d0;font-size:11px}
+.profile-fields input,.profile-fields select{width:100%;min-width:0;padding:11px 12px;border:1px solid #49698688;border-radius:10px;background:#091b2e;color:#eff6ff;font:inherit;font-size:12px}.profile-fields input:disabled{opacity:.55}
+.rich-editor-form{gap:12px}.rich-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px;border:1px solid #42698c;border-radius:12px 12px 0 0;background:#102941}
+.rich-toolbar button,.rich-toolbar select{min-height:33px;padding:6px 9px;border:1px solid #456d8c;border-radius:8px;background:#0a1c30;color:#dcecff;font:inherit;font-size:11px;cursor:pointer}.rich-toolbar button:hover{border-color:#39a9ef;background:#16436a}
+.rich-editor-canvas{min-height:330px;max-height:65vh;overflow:auto;padding:20px;border:1px solid #42698c;border-top:0;border-radius:0 0 12px 12px;background:#f8fbff;color:#1b2b3d;font-family:Vazirmatn,Tahoma,sans-serif;font-size:14px;line-height:2.1;outline:none}
+.rich-editor-canvas:focus{box-shadow:0 0 0 2px #248bd955}.rich-editor-canvas h1{font-size:27px}.rich-editor-canvas h2{font-size:22px}.rich-editor-canvas h3{font-size:18px}.rich-editor-canvas img{max-width:100%;height:auto;border-radius:12px}
+.rich-editor-canvas blockquote{margin:14px 0;padding:10px 16px;border-right:3px solid #188bd1;background:#e7f2fc}
+.page-footer{padding:20px 10px!important;text-align:center!important;color:#7895b4!important;font-size:11px!important}.page-footer span{display:inline-block;margin:0 3px;color:#ff526b}
+[data-theme="light"] body{background:#edf3f9;color:#20364c}
+[data-theme="light"] .app-frame,[data-theme="light"] .workspace{background:#edf3f9!important;color:#20364c}
+[data-theme="light"] .desktop-sidebar{background:linear-gradient(180deg,#f8fbff,#e6eef7)!important;border-color:#c6d6e5!important}
+[data-theme="light"] .desktop-sidebar .brand strong,[data-theme="light"] .desktop-sidebar [data-sidebar=menu-button],[data-theme="light"] .desktop-sidebar button[role=menuitem]{color:#28435c}
+[data-theme="light"] .desktop-sidebar [data-sidebar=menu-button][data-active=true],[data-theme="light"] .desktop-sidebar button[aria-current=page]{color:#fff!important}
+[data-theme="light"] .av-search,[data-theme="light"] .av-kpi,[data-theme="light"] .av-route-panel,[data-theme="light"] .av-status-panel,[data-theme="light"] .av-updates-panel,[data-theme="light"] .av-analysis-panel,[data-theme="light"] .profile-card{background:linear-gradient(145deg,#fff,#f3f7fc)!important;border-color:#c8d8e7!important;box-shadow:0 8px 24px #29496712}
+[data-theme="light"] .av-kpi b,[data-theme="light"] .av-panel-head h2,[data-theme="light"] .av-route-step b,[data-theme="light"] .av-update b,[data-theme="light"] .profile-identity h3{color:#203b55}
+[data-theme="light"] .av-kpi small,[data-theme="light"] .av-route-foot,[data-theme="light"] .av-route-step small,[data-theme="light"] .av-update small,[data-theme="light"] .profile-identity p{color:#627e99}
+[data-theme="light"] .av-route-art{background:linear-gradient(145deg,#e8f4ff,#d6e8f8);border-color:#b4d2ec}
+[data-theme="light"] .av-donut:before{background:#f8fbff;border-color:#cfdeec}[data-theme="light"] .av-donut b{color:#203b55}
+[data-theme="light"] .theme-select,[data-theme="light"] .profile-fields input,[data-theme="light"] .profile-fields select{background:#fff;color:#203b55;border-color:#c5d5e4}
+[data-theme="light"] .toolbar-profile{background:#fff;color:#274663;border-color:#c5d5e4}
+[data-theme="light"] .page-footer{color:#6b849b!important}
+@media(max-width:700px){.profile-card{padding:17px}.profile-fields{grid-template-columns:1fr}.av-hero{background-position:34% center}.av-hero-copy{max-width:78%}.theme-select{max-width:112px}}
