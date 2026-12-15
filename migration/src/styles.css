@@ -666,3 +666,109 @@ body{background:#030b19}
  .av-user{gap:5px}
  .av-notice,.av-avatar{width:32px;height:32px;flex-basis:32px}
 }
+
+
+/* AV Intelligence UI polish: circular avatars, single search control and reporting surface */
+.av-avatar{
+ display:grid!important;place-items:center!important;flex:0 0 40px!important;
+ width:40px!important;height:40px!important;min-width:40px!important;
+ padding:0!important;border:0!important;border-radius:50%!important;
+ overflow:hidden!important;aspect-ratio:1/1;background:linear-gradient(145deg,#3675a9,#122e4b);
+ box-shadow:none!important;line-height:1;isolation:isolate;
+}
+.av-avatar img{
+ display:block!important;width:100%!important;height:100%!important;max-width:none!important;
+ object-fit:cover!important;object-position:center!important;border:0!important;
+ border-radius:50%!important;clip-path:circle(50% at 50% 50%);
+}
+.toolbar-profile{
+ display:inline-flex!important;align-items:center!important;gap:8px!important;
+ padding:3px 5px!important;border:0!important;border-radius:999px!important;
+ background:transparent!important;box-shadow:none!important;color:inherit;
+}
+.toolbar-profile:hover{background:rgba(85,145,205,.1)!important}
+.toolbar-avatar{
+ display:grid!important;place-items:center!important;flex:0 0 32px!important;
+ width:32px!important;height:32px!important;overflow:hidden!important;
+ border:0!important;border-radius:50%!important;padding:0!important;
+ background:linear-gradient(145deg,#3675a9,#122e4b);color:#fff;
+}
+.toolbar-avatar img{
+ display:block!important;width:100%!important;height:100%!important;max-width:none!important;
+ object-fit:cover!important;object-position:center!important;border:0!important;
+ border-radius:50%!important;clip-path:circle(50% at 50% 50%);
+}
+.profile-avatar{
+ overflow:hidden!important;border:0!important;border-radius:50%!important;
+ box-shadow:none!important;clip-path:circle(50% at 50% 50%);
+}
+.profile-avatar img{
+ display:block!important;width:100%!important;height:100%!important;
+ object-fit:cover!important;border:0!important;border-radius:50%!important;
+ clip-path:circle(50% at 50% 50%);
+}
+.av-search{gap:10px!important;padding-inline:16px!important}
+.av-search-input{
+ display:block!important;flex:1 1 auto!important;min-width:0!important;width:100%!important;
+ height:100%!important;padding:0!important;border:0!important;outline:0!important;
+ border-radius:0!important;background:transparent!important;box-shadow:none!important;
+ color:#eaf4ff!important;font:inherit!important;font-size:12px!important;
+ direction:rtl!important;appearance:none!important;
+}
+.av-search-input::placeholder{color:#829bb9}
+.av-search>button{
+ display:grid!important;place-items:center!important;flex:0 0 34px!important;
+ width:34px!important;height:34px!important;padding:0!important;border:0!important;
+ border-radius:50%!important;background:transparent!important;color:#c3d9f3!important;
+ cursor:pointer;
+}
+.av-search>button:hover{background:#15375a!important;color:#fff!important}
+.av-search>button svg{display:block}
+.supply-report-card{
+ grid-column:span 2;display:flex;flex-direction:column;gap:10px;
+ min-width:0;min-height:225px;padding:22px!important;overflow:hidden;
+ border:1px solid #27618f!important;border-radius:19px!important;
+ background:radial-gradient(ellipse at 10% 95%,#0b6ca533,transparent 50%),linear-gradient(140deg,#102c49,#091a2d)!important;
+ color:#e8f2ff;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s;
+}
+.supply-report-card:hover{transform:translateY(-3px);border-color:#4aa9ec!important;box-shadow:0 14px 34px #001b3588}
+.supply-report-top{display:flex;align-items:center;justify-content:space-between;color:#65b9f4;font-size:9px;letter-spacing:1.2px;font-weight:800}
+.supply-report-top b{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#14649b55;color:#9bd8ff;font-size:17px}
+.supply-report-card h3{margin:0!important;font-size:20px!important;color:#f3f8ff}
+.supply-report-card>p{margin:0;max-width:760px;color:#a9bfd5;font-size:11px;line-height:1.9}
+.supply-report-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:4px}
+.supply-report-kpis>div{display:grid;gap:3px;padding:10px 12px;border:1px solid #365a7d66;border-radius:11px;background:#061b30aa}
+.supply-report-kpis b{font-size:20px;color:#eaf6ff;font-variant-numeric:tabular-nums}
+.supply-report-kpis small{font-size:9px;color:#8eabc7}
+.supply-report-link{margin-top:auto;color:#7ac7ff;font-size:10px;font-weight:700}
+.assistant-roadmap{display:grid;gap:14px}
+.assistant-roadmap>p{margin:0;color:#a9bfd5;font-size:12px;line-height:2}
+.assistant-roadmap-step{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:start;gap:12px;padding:14px;border:1px solid #385a7b66;border-radius:13px;background:#0b2036}
+.assistant-roadmap-step>span{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#124778;color:#92d3ff;font-size:13px;font-weight:800}
+.assistant-roadmap-step b{font-size:12px;color:#eef6ff}
+.assistant-roadmap-step p{margin:5px 0 0;color:#a1b8d0;font-size:11px;line-height:1.9}
+.assistant-roadmap-step>small{color:#6fb8ec;font-size:9px;white-space:nowrap}
+.assistant-roadmap-notice{padding:12px 14px;border-right:3px solid #d59b4c;border-radius:8px;background:#61451e22;color:#d4bd98;font-size:11px;line-height:1.9}
+.assistant-roadmap-principle{color:#79b9e7!important;font-size:10px!important}
+[data-theme="light"] .supply-report-card{background:linear-gradient(140deg,#f6fbff,#e5f1fa)!important;border-color:#bbd2e5!important;color:#24435e}
+[data-theme="light"] .supply-report-card h3,[data-theme="light"] .supply-report-kpis b{color:#1e3b56}
+[data-theme="light"] .supply-report-card>p,[data-theme="light"] .supply-report-kpis small{color:#607b95}
+[data-theme="light"] .supply-report-kpis>div{background:#fff;border-color:#d0dfeb}
+[data-theme="light"] .assistant-roadmap-step{background:#f4f8fc;border-color:#cddce9}
+[data-theme="light"] .assistant-roadmap-step b{color:#24435e}
+[data-theme="light"] .assistant-roadmap-step p,[data-theme="light"] .assistant-roadmap>p{color:#56728c}
+[data-theme="light"] .toolbar-profile{color:#31516d!important}
+@media(max-width:700px){
+ .av-avatar{width:34px!important;height:34px!important;min-width:34px!important;flex-basis:34px!important}
+ .av-search{padding-inline:10px!important;gap:7px!important}
+ .av-search-input{font-size:10px!important}
+ .av-search>button{display:grid!important;width:30px!important;height:30px!important;flex-basis:30px!important}
+ .supply-report-card{grid-column:1/-1;padding:17px!important}
+ .supply-report-card h3{font-size:17px!important}
+ .supply-report-kpis{gap:7px}
+ .supply-report-kpis>div{padding:9px 8px}
+ .supply-report-kpis b{font-size:17px}
+ .assistant-roadmap-step{grid-template-columns:34px minmax(0,1fr);gap:9px;padding:11px}
+ .assistant-roadmap-step>span{width:32px;height:32px}
+ .assistant-roadmap-step>small{grid-column:2}
+}
