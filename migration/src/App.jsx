@@ -19,7 +19,7 @@ const categories = {
   market:"هوشمندی بازار", competitor:"دانشنامه رقبا", general:"مبانی و دانش عمومی"
 };
 const nav = [
-  { title:"فضای دانش", items:[["home","نمای کلی","⌂"],["knowledge","دانشنامه تخصصی","▤"],["insights","هوشمندی کسب‌وکار","◫"],["supply-chain","کنترل‌تاور زنجیره تأمین","⇢"],["documents","مرکز اسناد","▧"]] },
+  { title:"فضای دانش", items:[["home","خانه","⌂"],["supply-chain","کنترل‌تاور تأمین","⇢"],["insights","تحلیل و هوشمندی","◫"],["knowledge","دانشنامه تخصصی","▤"],["documents","مرکز اسناد","▧"]] },
   { title:"مدیریت", items:[["admin","مدیریت پرتال","⚙"]] }
 ];
 const faDate = v => v ? new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium"}).format(new Date(v)) : "—";
@@ -148,7 +148,7 @@ function App() {
     }catch(e){setSupplyError(e.message||"دریافت اطلاعات زنجیره تأمین ناموفق بود.");}
     finally{setSupplyLoading(false)}
   },[canViewSupplyChain]);
-  useEffect(()=>{if(active==="supply-chain"&&canViewSupplyChain)loadSupply()},[active,canViewSupplyChain,loadSupply]);
+  useEffect(()=>{if((active==="home"||active==="supply-chain")&&canViewSupplyChain)loadSupply()},[active,canViewSupplyChain,loadSupply]);
   const addSupplyLine=async form=>{
     if(!canManageSupplyChain)throw new Error("مجوز ثبت اطلاعات ندارید.");
     const payload={model_code:form.model_code.trim(),product_name:form.product_name.trim(),brand:form.brand.trim()||null,supplier_name:form.supplier_name.trim()||null,order_reference:form.order_reference.trim()||null,order_group:form.order_group.trim()||null,order_date:form.order_date||null,quantity:Number(form.quantity),source_status:form.source_status.trim()||form.stage,stage:form.stage,shipment_reference:form.shipment_reference.trim()||null,origin_location:form.origin_location.trim()||null,current_location:form.current_location.trim()||null,destination_location:form.destination_location.trim()||null,created_by:user.id};
@@ -191,36 +191,74 @@ function App() {
     if(active==="supply-chain")return canViewSupplyChain?<SupplyChainDashboard lines={supplyLines} history={supplyHistory} loading={supplyLoading} error={supplyError} canManage={canManageSupplyChain} onRefresh={loadSupply} onAdd={addSupplyLine} onImport={importSupplyRows} onStage={changeSupplyStage}/>:<Empty text="دسترسی مشاهده این بخش برای حساب شما فعال نیست."/>;
     if(active==="documents")return <><div className="section-head"><div><div className="eyebrow">DOCUMENT CENTER</div><h2>مرکز اسناد</h2><p>فایل‌ها و مستندات سازمانی</p></div>{isStaff&&<Button variant="filled" onClick={()=>setModal({type:"upload"})}>＋ بارگذاری سند</Button>}</div><div className="document-list">{documents.map(d=><Glass className="document-row" key={d.id}><div><b>{d.title}</b><small>{d.file_name} · {faDate(d.created_at)}</small></div><Button onClick={()=>downloadDoc(d)}>دریافت فایل</Button></Glass>)}</div>{!documents.length&&<Empty text="سندی برای نمایش وجود ندارد."/ >}</>;
     if(active==="admin"&&isAdmin)return <><div className="section-head"><div><div className="eyebrow">ADMINISTRATION</div><h2>مدیریت کاربران</h2><p>دعوت کاربر و تعیین سطح دسترسی</p></div><Button variant="filled" onClick={()=>setModal({type:"invite"})}>＋ دعوت کاربر</Button></div><div className="table-wrap"><table><thead><tr><th>نام</th><th>ایمیل</th><th>نقش</th><th>وضعیت</th><th>آخرین ورود</th><th>مجوز مشاهده پایپ</th><th>مجوز مدیریت پایپ</th><th>ذخیره نقش</th><th>ذخیره مجوزها</th></tr></thead><tbody>{users.map(u=><UserRow key={u.id} user={u} current={user.id} onSave={saveRole} onPermissionsSave={saveSupplyPermissions}/>)}</tbody></table></div>{!users.length&&<Empty text="کاربری برای نمایش وجود ندارد."/ >}</>;
-    return <div className="home-dashboard">
-      <section className="home-hero">
-        <div className="home-hero-copy">
-          <div className="home-kicker"><span className="home-kicker-dot"/> AV INTELLIGENCE <i/> YOUR PRODUCT UNIVERSE</div>
-          <h1>اینجا، تصویر بزرگ‌تری<br/><em>از کسب‌وکار می‌بینی.</em></h1>
-          <p>دانش محصول، نبض بازار و عملیات؛ همه در یک فضای هوشمند.</p>
-          <div className="home-hero-actions"><Button variant="filled" onClick={()=>navClick("knowledge")}>ورود به دانشنامه <span>←</span></Button><button className="home-text-action" onClick={()=>navClick("insights")}>کاوش در تحلیل‌ها <span>↗</span></button></div>
-          <div className="home-hero-meta"><span><i/> فضای کاری سازمانی</span><span>به‌روزرسانی متمرکز دانش و داده</span></div>
-        </div>
-        <div className="home-visual" aria-hidden="true"><div className="home-visual-orbit orbit-one"/><div className="home-visual-orbit orbit-two"/><div className="home-globe"><div className="globe-latitudes"/><div className="globe-longitudes"/><b>AV</b><small>INTELLIGENCE</small></div><span className="visual-node node-a">DATA</span><span className="visual-node node-b">INSIGHT</span><span className="visual-node node-c">PRODUCT</span><div className="visual-spark spark-a"/><div className="visual-spark spark-b"/></div>
-        <div className="home-hero-index">01 <span> / 04</span></div>
+    const stageGroups = [
+      {label:"تولید",keys:["production_plan","in_production","production_complete"],icon:"🏭"},
+      {label:"بارگیری",keys:["origin_yard"],icon:"📦"},
+      {label:"حمل زمینی",keys:["inland_transport"],icon:"🚚"},
+      {label:"بندر",keys:["iran_port"],icon:"⚓"},
+      {label:"حمل دریایی",keys:["on_board","in_transit"],icon:"🚢"},
+      {label:"گمرک",keys:["customs"],icon:"🏗"},
+      {label:"آزادسازی",keys:["released"],icon:"🛃"},
+      {label:"تحویل نهایی",keys:["delivered"],icon:"🏁"}
+    ];
+    const qtyFor = keys => supplyLines.filter(x=>keys.includes(x.stage)).reduce((n,x)=>n+(Number(x.quantity)||0),0);
+    const countFor = keys => supplyLines.filter(x=>keys.includes(x.stage)).length;
+    const inTransit = countFor(["on_board","in_transit"]);
+    const activeShipments = supplyLines.length;
+    const totalModels = new Set(supplyLines.map(x=>x.model_code).filter(Boolean)).size;
+    const statusTotal = stageGroups.reduce((n,g)=>n+countFor(g.keys),0);
+    const donutParts = stageGroups.map((g,i)=>({ ...g, value:countFor(g.keys), color:["#3678ff","#ed9844","#19b6a8","#8d78f5","#48c68c","#e56d8e","#46a9d8","#8b9bb1"][i]})).filter(x=>x.value>0);
+    let donutCursor=0;
+    const donutGradient = donutParts.length ? "conic-gradient("+donutParts.map(x=>{const a=donutCursor;donutCursor+=x.value/statusTotal*100;return x.color+" "+a+"% "+donutCursor+"%"}).join(",")+")" : "conic-gradient(#20374f 0% 100%)";
+    return <div className="av-home">
+      <header className="av-topbar">
+        <div className="av-search"><span>⌕</span><SearchField aria-label="جست‌وجو در دانشنامه" placeholder="جست‌وجوی محصولات، اسناد و تحلیل‌ها..." value={query} onValueChange={setQuery}/><button onClick={()=>navClick("knowledge")} aria-label="جست‌وجو">⌕</button></div>
+        <div className="av-user"><span className="av-notice">♧<i/></span><span className="av-user-copy"><b>{profile?.display_name||user.email}</b><small>{isAdmin?"مدیر پرتال":role==="instructor"?"مدرس":"کاربر سازمانی"}</small></span><span className="av-avatar">{(profile?.display_name||"AV").slice(0,1)}</span></div>
+      </header>
+      <section className="av-hero">
+        <div className="av-hero-copy"><span className="av-eyebrow">AV INTELLIGENCE · PRODUCT & BUSINESS</span><h1>مرکز دانش و هوشمندی <em>محصولات</em></h1><p>یک دید، یک کنترل، یک تصمیم بهتر</p><button className="av-primary" onClick={()=>navClick("insights")}>مشاهده داشبوردها <span>←</span></button></div>
+        <div className="av-harbor" aria-hidden="true"><div className="av-sky-glow"/><div className="av-crane crane-one"><i/><b/><span/></div><div className="av-crane crane-two"><i/><b/><span/></div><div className="av-plane">✈</div><div className="av-ship"><div className="ship-stack"><i/><i/><i/><i/><i/><i/></div><div className="ship-bridge"><i/><i/><i/></div><div className="ship-hull"/></div><div className="av-water"/></div>
       </section>
-      <section className="home-search-panel"><div><span className="home-search-icon">⌕</span><div><b>دنبال چه چیزی می‌گردی؟</b><small>مدل محصول، فناوری، مقاله یا موضوع موردنظر را جست‌وجو کن.</small></div></div><div className="home-search-control"><SearchField aria-label="جست‌وجو در دانشنامه" placeholder="مثلاً QLED، Mini LED، استراتژی برند..." value={query} onValueChange={setQuery}/><Button variant="filled" onClick={()=>navClick("knowledge")}>جست‌وجو</Button></div></section>
-      <div className="home-section-heading"><div><span className="home-overline">PICK YOUR NEXT MOVE</span><h2>از کجا شروع کنیم؟</h2><p>مسیر بعدی کارت را انتخاب کن.</p></div><span className="home-heading-mark">02 / EXPLORE</span></div>
-      <section className="home-launch-grid">
-        <button className="home-launch launch-knowledge" onClick={()=>navClick("knowledge")}><span className="launch-icon">✳</span><span className="launch-label">KNOWLEDGE</span><b>دانشنامه تخصصی</b><small>از فناوری تا جزئیات محصول</small><i>↗</i><div className="launch-art art-book"><span/><span/><span/></div></button>
-        <button className="home-launch launch-insights" onClick={()=>navClick("insights")}><span className="launch-icon">⌁</span><span className="launch-label">BUSINESS INTELLIGENCE</span><b>هوشمندی کسب‌وکار</b><small>داده‌ها را به تصمیم تبدیل کن</small><i>↗</i><div className="launch-art art-chart"><span/><span/><span/><span/><span/></div></button>
-        {canViewSupplyChain&&<button className="home-launch launch-supply" onClick={()=>navClick("supply-chain")}><span className="launch-icon">⇢</span><span className="launch-label">SUPPLY CONTROL</span><b>کنترل‌تاور زنجیره تأمین</b><small>نمایی یکپارچه از جریان سفارش‌ها</small><i>↗</i><div className="launch-art art-route"><span/><span/><span/><span/></div></button>}
-        <button className="home-launch launch-docs" onClick={()=>navClick("documents")}><span className="launch-icon">▤</span><span className="launch-label">DOCUMENTS</span><b>مرکز اسناد</b><small>فایل‌ها و مرجع‌های کاری</small><i>↗</i><div className="launch-art art-doc"><span/><span/><span/></div></button>
+      <section className="av-kpis">
+        <article className="av-kpi kpi-blue"><span className="kpi-icon">▤</span><div><b>{articles.length.toLocaleString("fa-IR")}</b><small>مقاله و دانش فنی</small></div><span className="kpi-spark">⌁⌁⌁</span></article>
+        <article className="av-kpi kpi-purple"><span className="kpi-icon">⬡</span><div><b>{totalModels.toLocaleString("fa-IR")}</b><small>مدل محصول ثبت‌شده</small></div><span className="kpi-spark">⌁⌁⌁</span></article>
+        <article className="av-kpi kpi-orange"><span className="kpi-icon">🚢</span><div><b>{inTransit.toLocaleString("fa-IR")}</b><small>محموله در مسیر</small></div><span className="kpi-spark">⌁⌁⌁</span></article>
+        <article className="av-kpi kpi-green"><span className="kpi-icon">✓</span><div><b>{documents.length.toLocaleString("fa-IR")}</b><small>سند منتشرشده</small></div><span className="kpi-spark">⌁⌁⌁</span></article>
       </section>
-      <section className="home-bottom-grid">
-        <div className="home-latest-panel"><div className="home-panel-head"><div><span className="home-overline">FRESH FROM THE LIBRARY</span><h2>تازه‌های دانش</h2></div><button onClick={()=>navClick("knowledge")}>همه مطالب ←</button></div>
-          {articles.slice(0,3).map((a,i)=><button className="home-latest-item" key={a.id} onClick={()=>openArticle(a)}><span className="latest-index">0{i+1}</span><span className="latest-copy"><small>{categories[a.category]||"دانش تخصصی"}</small><b>{a.title}</b><em>{a.summary||"برای مطالعه و مشاهده جزئیات وارد شوید."}</em></span><span className="latest-arrow">↗</span></button>)}
-          {!articles.length&&<div className="home-empty">هنوز محتوایی برای نمایش ثبت نشده است.</div>}
+      <section className="av-main-grid">
+        <div className="av-route-panel">
+          <div className="av-panel-head"><div><h2>زنجیره تأمین در یک نگاه</h2><span className="av-live"><i/> داده ثبت‌شده</span></div><button onClick={()=>navClick("supply-chain")}>مشاهده جزئیات ←</button></div>
+          {!canViewSupplyChain ? <div className="av-no-access">برای مشاهده اطلاعات زنجیره تأمین، دسترسی سازمانی لازم است.</div> :
+          <div className="av-route">
+            {stageGroups.map((g,i)=><div className={"av-route-step "+(countFor(g.keys)>0?"has-data":"")} key={g.label}><span className="av-route-art">{g.icon}</span><b>{g.label}</b><small>{qtyFor(g.keys).toLocaleString("fa-IR")}</small></div>)}
+          </div>}
+          <div className="av-route-foot"><span>مقادیر بر اساس ردیف‌های ثبت‌شده در سامانه</span><b>{activeShipments.toLocaleString("fa-IR")} ردیف سفارش</b></div>
         </div>
-        <aside className="home-pulse-panel"><div className="home-pulse-glow"/><span className="home-overline">YOUR WORKSPACE</span><h3>همه‌چیز<br/>برای یک تصمیم<br/><em>هوشمندانه‌تر.</em></h3><div className="home-pulse-stats"><div><b>{articles.length.toLocaleString("fa-IR")}</b><small>مقاله</small></div><div><b>{dashboards.length.toLocaleString("fa-IR")}</b><small>داشبورد</small></div><div><b>{documents.length.toLocaleString("fa-IR")}</b><small>سند</small></div></div><div className="home-pulse-line"><span/></div><small className="home-pulse-note">نمایش بر اساس محتوای در دسترس حساب شما</small></aside>
+        <aside className="av-status-panel">
+          <div className="av-panel-head"><h2>وضعیت محموله‌ها</h2><span className="av-cube">⬡</span></div>
+          <div className="av-donut-wrap"><div className="av-donut" style={{background:donutGradient}}><div><b>{activeShipments.toLocaleString("fa-IR")}</b><small>ردیف سفارش</small></div></div></div>
+          <div className="av-legend">{donutParts.slice(0,4).map(x=><div key={x.label}><i style={{background:x.color}}/><span>{x.label}</span><b>{x.value.toLocaleString("fa-IR")}</b></div>)}{!donutParts.length&&<small>هنوز داده‌ای ثبت نشده است.</small>}</div>
+        </aside>
+      </section>
+      <section className="av-bottom-grid">
+        <div className="av-updates-panel">
+          <div className="av-panel-head"><h2>آخرین به‌روزرسانی‌ها</h2><button onClick={()=>navClick("knowledge")}>مشاهده همه ←</button></div>
+          {articles.slice(0,3).map((a,i)=><button className="av-update" key={a.id} onClick={()=>openArticle(a)}><i className={"update-dot dot-"+i}/><span><b>{a.title}</b><small>{categories[a.category]||"دانش تخصصی"} · {faDate(a.updated_at)}</small></span><em>←</em></button>)}
+          {!articles.length&&<div className="av-empty">هنوز محتوای منتشرشده‌ای برای نمایش وجود ندارد.</div>}
+        </div>
+        <div className="av-analysis-panel">
+          <div className="av-panel-head"><h2>ترکیب وضعیت سفارش‌ها</h2><span>بر اساس داده واقعی</span></div>
+          <div className="av-bars">{stageGroups.slice(0,6).map((g,i)=>{const v=countFor(g.keys);const pct=statusTotal?Math.round(v/statusTotal*100):0;return <div className="av-bar-row" key={g.label}><span>{g.label}</span><div><i style={{width:pct+"%"}}/></div><b>{v.toLocaleString("fa-IR")}</b></div>})}</div>
+          <small className="av-data-note">توزیع ردیف‌های سفارش در مراحل ثبت‌شده</small>
+        </div>
+        <div className="av-assistant-panel">
+          <div className="av-robot" aria-hidden="true"><div className="robot-head"><i/><i/><b/></div><div className="robot-body"><i/></div><span className="robot-arm arm-a"/><span className="robot-arm arm-b"/></div>
+          <div><span className="av-eyebrow">AV KNOWLEDGE COMPANION</span><h2>همراه هوشمند AV</h2><p>سریع‌تر به دانش محصول، اسناد و تحلیل‌های سازمانی دسترسی پیدا کن.</p><button onClick={()=>navClick("knowledge")}>کاوش در دانشنامه <span>←</span></button></div>
+        </div>
       </section>
     </div>;
   };
-  return <><div className="app-frame" dir="rtl"><SidebarProvider defaultOpen><Sidebar className="desktop-sidebar" side="start" collapsible="icon"><SidebarHeader><div className="brand"><div className="brand-mark">AV<span>+</span></div><div><strong>AV INTELLIGENCE</strong><small>KNOWLEDGE WORKSPACE</small></div></div></SidebarHeader><SidebarContent>{nav.map(g=><SidebarGroup key={g.title}><SidebarGroupLabel>{g.title}</SidebarGroupLabel><SidebarGroupContent><SidebarMenu>{g.items.filter(([k])=>k!=="admin"||isAdmin).filter(([k])=>k!=="supply-chain"||canViewSupplyChain).map(([k,label,icon])=><SidebarMenuItem key={k}><SidebarMenuButton isActive={active===k} tooltip={label} onClick={()=>navClick(k)}><span className="nav-icon">{icon}</span><span>{label}</span></SidebarMenuButton></SidebarMenuItem>)}</SidebarMenu></SidebarGroupContent></SidebarGroup>)}</SidebarContent><SidebarFooter><div className="sidebar-foot"><span className="status-dot"/> {profile?.display_name||user.email}</div><Button onClick={logout}>خروج از حساب</Button></SidebarFooter></Sidebar><SidebarInset><div className="workspace"><div className="mobile-nav-bar"><button className="mobile-menu-trigger" onClick={()=>setMobileNavOpen(v=>!v)} aria-expanded={mobileNavOpen}><span>☰</span> فهرست بخش‌ها <b>{mobileNavOpen?"×":"⌄"}</b></button><strong>AV INTELLIGENCE</strong></div>{mobileNavOpen&&<><button className="mobile-nav-backdrop" aria-label="بستن منو" onClick={()=>setMobileNavOpen(false)}/><nav className="mobile-nav-drawer" aria-label="منوی اصلی">{nav.map(g=><section key={g.title}><small>{g.title}</small>{g.items.filter(([k])=>k!=="admin"||isAdmin).filter(([k])=>k!=="supply-chain"||canViewSupplyChain).map(([k,label,icon])=><button key={k} className={active===k?"active":""} onClick={()=>navClick(k)}><span>{icon}</span>{label}</button>)}</section>)}<button className="mobile-logout" onClick={logout}>خروج از حساب</button></nav></>}<Toolbar aria-label="نوار ابزار پرتال" items={[<SidebarTrigger key="sidebar-trigger" aria-label="باز و بسته کردن منوی کناری"/>, <ToolbarTitle key="title" title={active==="home"?"داشبورد من":nav.flatMap(g=>g.items).find(x=>x[0]===active)?.[1]||"فضای کاری"} subtitle={profile?.display_name||user.email}/>, "spacer",active!=="home"&&<div className="toolbar-search" key="search"><SearchField aria-label="جست‌وجو در دانشنامه" placeholder="جست‌وجو در دانشنامه..." value={query} onValueChange={setQuery}/></div>]}/><main className="main-content">{error&&<div className="error-banner">{error}</div>}{loading&&<div className="loading-line">در حال دریافت اطلاعات…</div>}{section()}<footer className="page-footer">AV Intelligence · Internal Knowledge Platform</footer></main></div></SidebarInset></SidebarProvider></div>
+  return <><div className="app-frame" dir="rtl"><SidebarProvider defaultOpen><Sidebar className="desktop-sidebar" side="start" collapsible="icon"><SidebarHeader><div className="brand"><div className="brand-mark">AV<span>+</span></div><div><strong>AV INTELLIGENCE</strong><small>KNOWLEDGE WORKSPACE</small></div></div></SidebarHeader><SidebarContent>{nav.map(g=><SidebarGroup key={g.title}><SidebarGroupLabel>{g.title}</SidebarGroupLabel><SidebarGroupContent><SidebarMenu>{g.items.filter(([k])=>k!=="admin"||isAdmin).filter(([k])=>k!=="supply-chain"||canViewSupplyChain).map(([k,label,icon])=><SidebarMenuItem key={k}><SidebarMenuButton isActive={active===k} tooltip={label} onClick={()=>navClick(k)}><span className="nav-icon">{icon}</span><span>{label}</span></SidebarMenuButton></SidebarMenuItem>)}</SidebarMenu></SidebarGroupContent></SidebarGroup>)}</SidebarContent><SidebarFooter><div className="sidebar-foot"><span className="status-dot"/> {profile?.display_name||user.email}</div><Button onClick={logout}>خروج از حساب</Button></SidebarFooter></Sidebar><SidebarInset><div className={"workspace "+(active==="home"?"home-workspace":"")}><div className="mobile-nav-bar"><button className="mobile-menu-trigger" onClick={()=>setMobileNavOpen(v=>!v)} aria-expanded={mobileNavOpen}><span>☰</span> فهرست بخش‌ها <b>{mobileNavOpen?"×":"⌄"}</b></button><strong>AV INTELLIGENCE</strong></div>{mobileNavOpen&&<><button className="mobile-nav-backdrop" aria-label="بستن منو" onClick={()=>setMobileNavOpen(false)}/><nav className="mobile-nav-drawer" aria-label="منوی اصلی">{nav.map(g=><section key={g.title}><small>{g.title}</small>{g.items.filter(([k])=>k!=="admin"||isAdmin).filter(([k])=>k!=="supply-chain"||canViewSupplyChain).map(([k,label,icon])=><button key={k} className={active===k?"active":""} onClick={()=>navClick(k)}><span>{icon}</span>{label}</button>)}</section>)}<button className="mobile-logout" onClick={logout}>خروج از حساب</button></nav></>}<Toolbar aria-label="نوار ابزار پرتال" items={[<SidebarTrigger key="sidebar-trigger" aria-label="باز و بسته کردن منوی کناری"/>, <ToolbarTitle key="title" title={active==="home"?"داشبورد من":nav.flatMap(g=>g.items).find(x=>x[0]===active)?.[1]||"فضای کاری"} subtitle={profile?.display_name||user.email}/>, "spacer",active!=="home"&&<div className="toolbar-search" key="search"><SearchField aria-label="جست‌وجو در دانشنامه" placeholder="جست‌وجو در دانشنامه..." value={query} onValueChange={setQuery}/></div>]}/><main className="main-content">{error&&<div className="error-banner">{error}</div>}{loading&&<div className="loading-line">در حال دریافت اطلاعات…</div>}{section()}<footer className="page-footer">AV Intelligence · Internal Knowledge Platform</footer></main></div></SidebarInset></SidebarProvider></div>
   {toast&&<div className="toast">{toast}</div>}
   {modal&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(null)}}><Glass className="modal-panel"><div className="modal-head"><h2>{modal.type==="article"?"مطالعه مقاله":modal.type==="new"?"مقاله جدید":modal.type==="edit"?"ویرایش مقاله":modal.type==="upload"?"بارگذاری سند":modal.type==="invite"?"دعوت کاربر":"ساخت داشبورد"}</h2><button onClick={()=>setModal(null)}>✕</button></div>
     {modal.type==="article"?articleReader(modal.item):modal.type==="new"||modal.type==="edit"?editorModal(modal.item):modal.type==="upload"?<UploadForm onSave={uploadDoc}/>:modal.type==="invite"?<InviteForm onSave={invite}/>:<DashboardForm onSave={createDashboard}/>}
