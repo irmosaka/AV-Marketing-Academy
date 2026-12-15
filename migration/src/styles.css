@@ -637,3 +637,32 @@ body{background:#030b19}
 .desktop-sidebar[data-collapsible="icon"] .sidebar-foot{justify-content:center;font-size:0;padding:10px 0}
 .desktop-sidebar[data-collapsible="icon"] .sidebar-foot .status-dot{flex:0 0 7px}
 @media(max-width:760px){.av-hero{background-position:58% center;min-height:220px}.av-hero-copy{margin:0 auto 0 0}}
+
+
+/* Mobile homepage account access: keep profile and notifications reachable */
+@media(max-width:700px){
+ .av-topbar{
+  height:auto;
+  min-height:62px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px;
+ }
+ .av-search{width:100%;min-width:0;height:42px;padding-inline:10px;gap:6px}
+ .av-search>span{font-size:20px;flex:0 0 auto}
+ .av-search [role=combobox],.av-search input{min-width:0;font-size:10px}
+ .av-user{display:flex;align-items:center;gap:6px;min-width:0}
+ .av-user-copy{display:none!important}
+ .av-notice,.av-avatar{width:34px;height:34px;flex:0 0 34px}
+ .av-notice svg{width:17px;height:17px}
+ .av-notice i{display:none}
+ .av-user .theme-select{display:none}
+}
+@media(max-width:370px){
+ .av-topbar{grid-template-columns:minmax(0,1fr) 76px;gap:6px}
+ .av-search{padding-inline:8px}
+ .av-search input{font-size:9px}
+ .av-user{gap:5px}
+ .av-notice,.av-avatar{width:32px;height:32px;flex-basis:32px}
+}
