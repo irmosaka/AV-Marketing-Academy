@@ -421,7 +421,7 @@ body{background:#030b19}
 .home-workspace [role=toolbar]{display:none!important}
 .home-workspace .main-content{width:100%;max-width:none;margin:0}
 .home-workspace .page-footer{padding:16px 0;color:#526b8b}
-.desktop-sidebar{background:linear-gradient(180deg,#07172e,#061124)!important;border-inline-end:1px solid #163354!important}
+.desktop-sidebar{background:linear-gradient(180deg,#07172e,#061124)!important;border-inline-start:1px solid #163354!important}
 .desktop-sidebar .brand{min-height:84px;padding:14px 18px;gap:12px}
 .desktop-sidebar .brand-mark{width:48px;height:48px;border-radius:12px;background:transparent;box-shadow:none;color:#158bff;font-size:30px;font-weight:900;letter-spacing:-4px}
 .desktop-sidebar .brand-mark span{display:none}
@@ -432,7 +432,7 @@ body{background:#030b19}
 .desktop-sidebar .nav-icon{color:#49a8ff;font-size:20px}
 .desktop-sidebar [data-sidebar=group-label]{color:#496a8d}
 .desktop-sidebar .sidebar-foot{padding:14px;color:#8ca9c8}
-.av-home{display:grid;gap:18px;max-width:1600px;margin:0 auto;padding-bottom:8px}
+.av-home{display:grid;gap:18px;width:100%;max-width:none;margin:0;padding-bottom:8px}
 .av-topbar{height:82px;display:flex;align-items:center;justify-content:space-between;gap:22px}
 .av-search{width:min(630px,56%);height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;border:1px solid #31547c;border-radius:28px;background:#06152aab;box-shadow:inset 0 0 20px #2c5e9420}
 .av-search>span{font-size:24px;color:#7da9d8}
