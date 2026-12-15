@@ -40,26 +40,30 @@ create table if not exists public.price_change_history (
  old_amount numeric(18,2),
  new_amount numeric(18,2),
  changed_by uuid references auth.users(id) on delete set null,
+ changed_by_name text,
  changed_at timestamptz not null default now()
 );
+alter table public.price_change_history add column if not exists changed_by_name text;
 create index if not exists price_history_product_idx on public.price_change_history(product_id, changed_at desc);
 
 create or replace function public.log_price_entry_change()
 returns trigger language plpgsql security definer set search_path = public
-as $$
+as $
+declare actor_name text;
 begin
+ select display_name into actor_name from public.profiles where id = auth.uid();
  if tg_op = 'INSERT' then
    if new.amount is not null then
-     insert into public.price_change_history(product_id,list_type,old_amount,new_amount,changed_by)
-     values(new.product_id,new.list_type,null,new.amount,auth.uid());
+     insert into public.price_change_history(product_id,list_type,old_amount,new_amount,changed_by,changed_by_name)
+     values(new.product_id,new.list_type,null,new.amount,auth.uid(),actor_name);
    end if;
    new.updated_at := now();
    new.updated_by := auth.uid();
    return new;
  elsif tg_op = 'UPDATE' then
    if new.amount is distinct from old.amount then
-     insert into public.price_change_history(product_id,list_type,old_amount,new_amount,changed_by)
-     values(new.product_id,new.list_type,old.amount,new.amount,auth.uid());
+     insert into public.price_change_history(product_id,list_type,old_amount,new_amount,changed_by,changed_by_name)
+     values(new.product_id,new.list_type,old.amount,new.amount,auth.uid(),actor_name);
    end if;
    new.updated_at := now();
    new.updated_by := auth.uid();
@@ -83,6 +87,9 @@ alter table public.price_brands enable row level security;
 alter table public.price_products enable row level security;
 alter table public.price_entries enable row level security;
 alter table public.price_change_history enable row level security;
+
+grant select, insert, update, delete on public.price_brands, public.price_products, public.price_entries to authenticated;
+grant select on public.price_change_history to authenticated;
 
 drop policy if exists price_brands_authenticated_all on public.price_brands;
 create policy price_brands_authenticated_all on public.price_brands
