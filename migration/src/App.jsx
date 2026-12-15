@@ -76,7 +76,7 @@ function App() {
     if(!supabase||!u)return;setLoading(true);setError("");
     try{
       const [{data:p,error:pe},{data:a,error:ae},{data:d,error:de},{data:docs,error:de2}]=await Promise.all([
-        supabase.from("profiles").select("display_name,job_title,department,avatar_url,theme_preference,role,can_view_supply_chain,can_manage_supply_chain").eq("id",u.id).maybeSingle(),
+        (async()=>{let result=await supabase.from("profiles").select("display_name,job_title,department,avatar_url,theme_preference,role,can_view_supply_chain,can_manage_supply_chain").eq("id",u.id).maybeSingle();if(result.error)result=await supabase.from("profiles").select("display_name,role,can_view_supply_chain,can_manage_supply_chain").eq("id",u.id).maybeSingle();return result;})(),
         (()=>{let q=supabase.from("articles").select("*");return q.order("updated_at",{ascending:false})})(),
         supabase.from("dashboards").select("id,title,description,category,layout_config,is_published,confidentiality,updated_at").order("updated_at",{ascending:false}),
         supabase.from("documents").select("id,title,description,file_name,file_path,mime_type,category,created_at").eq("status","published").order("created_at",{ascending:false})
