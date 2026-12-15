@@ -48,7 +48,7 @@ create index if not exists price_history_product_idx on public.price_change_hist
 
 create or replace function public.log_price_entry_change()
 returns trigger language plpgsql security definer set search_path = public
-as $
+as $$
 declare actor_name text;
 begin
  select display_name into actor_name from public.profiles where id = auth.uid();
