@@ -619,3 +619,21 @@ body{background:#030b19}
 [data-theme="light"] .avatar-crop-controls{color:#24435e}
 [data-theme="light"] .avatar-crop-controls label,[data-theme="light"] .avatar-crop-controls small{color:#56728d}
 @media(max-width:600px){.avatar-crop-layout{justify-content:center}.avatar-crop-stage{flex-basis:160px;width:160px;height:160px}}
+
+/* Homepage hero uses the committed, real banner asset rather than an empty CSS illustration */
+.av-hero{background-image:linear-gradient(90deg,rgba(3,13,28,.97) 0%,rgba(6,23,44,.84) 38%,rgba(7,26,49,.24) 72%,rgba(7,26,49,.08) 100%),url("/AV-Marketing-Academy/images/av-intelligence-hero.webp");background-size:cover;background-position:center 52%;background-repeat:no-repeat}
+.av-harbor{display:none!important}
+.av-hero:before{z-index:0;pointer-events:none}
+.av-hero-copy{margin-right:0;margin-left:auto;max-width:560px;text-align:right}
+.av-notice{cursor:pointer;padding:0;background:transparent}
+.av-notice:hover{border-color:#ff626d;box-shadow:0 0 16px #ff626d33}
+.desktop-sidebar [data-sidebar="menu-button"]{overflow:hidden;white-space:nowrap}
+.desktop-sidebar[data-collapsible="icon"] [data-sidebar="menu-button"]{justify-content:center;width:calc(100% - 12px);margin-inline:6px;padding-inline:0;gap:0}
+.desktop-sidebar[data-collapsible="icon"] [data-sidebar="menu-button"]>span:not(.nav-icon){display:none!important}
+.desktop-sidebar[data-collapsible="icon"] [data-sidebar="group-label"]{height:0;overflow:hidden;padding:0;margin:0}
+.desktop-sidebar[data-collapsible="icon"] .brand{justify-content:center;min-width:0;padding-inline:0}
+.desktop-sidebar[data-collapsible="icon"] .brand-mark{margin:0;flex:0 0 34px}
+.desktop-sidebar[data-collapsible="icon"] .brand>div:last-child{display:none!important}
+.desktop-sidebar[data-collapsible="icon"] .sidebar-foot{justify-content:center;font-size:0;padding:10px 0}
+.desktop-sidebar[data-collapsible="icon"] .sidebar-foot .status-dot{flex:0 0 7px}
+@media(max-width:760px){.av-hero{background-position:58% center;min-height:220px}.av-hero-copy{margin:0 auto 0 0}}
