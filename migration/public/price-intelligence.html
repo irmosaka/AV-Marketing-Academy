@@ -38,7 +38,7 @@ function showLoading(message="فایل در حال پردازش و همگام‌
 function hideLoading(){$("loadingOverlay").classList.add("hidden")}
 function toLatinDigits(v){return String(v).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d))}
 function jalaliParts(date){const p=new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn",{year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);return {y:+p.find(x=>x.type==="year").value,m:+p.find(x=>x.type==="month").value,d:+p.find(x=>x.type==="day").value}}
-function jalaliToISO(value){const m=toLatinDigits(value).trim().match(/^(\\d{4})[\\/.-](\\d{1,2})[\\/.-](\\d{1,2})$/);if(!m)return null;const jy=+m[1],jm=+m[2],jd=+m[3];if(jm<1||jm>12||jd<1||jd>31)return null;const guess=Date.UTC(jy+621,2,20),startDate=new Date(guess-370*86400000),endDate=new Date(guess+370*86400000);for(let t=startDate.getTime();t<=endDate.getTime();t+=86400000){const d=new Date(t),p=jalaliParts(d);if(p.y===jy&&p.m===jm&&p.d===jd)return d.toISOString().slice(0,10)}return null}
+function jalaliToISO(value){const m=toLatinDigits(value).trim().match(/^([0-9]{4})[\\/.-]([0-9]{1,2})[\\/.-]([0-9]{1,2})$/);if(!m)return null;const jy=+m[1],jm=+m[2],jd=+m[3];if(jm<1||jm>12||jd<1||jd>31)return null;const guess=Date.UTC(jy+621,2,20),startDate=new Date(guess-370*86400000),endDate=new Date(guess+370*86400000);for(let t=startDate.getTime();t<=endDate.getTime();t+=86400000){const d=new Date(t),p=jalaliParts(d);if(p.y===jy&&p.m===jm&&p.d===jd)return d.toISOString().slice(0,10)}return null}
 function isoToJalali(iso){if(!iso)return "—";const p=jalaliParts(new Date(iso+"T12:00:00Z"));return [p.y,p.m,p.d].map((v,i)=>String(v).padStart(i?2:4,"0")).join("/").replace(/[0-9]/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d])}
 function showLogin(msg=""){ $("loginView").classList.remove("hidden");$("app").classList.add("hidden");$("loginMsg").textContent=msg}
 function showApp(){ $("loginView").classList.add("hidden");$("app").classList.remove("hidden")}
@@ -59,7 +59,7 @@ function render(){
   return '<tr><td class="brand-name">'+esc(p.brand_name)+'</td><td><b>'+esc(p.model)+'</b></td><td>'+esc(p.size)+'</td><td>'+esc(p.technology)+'</td><td><input class="price-input" inputmode="numeric" data-id="'+p.id+'" data-list="company" value="'+(own==null?"":own)+'" aria-label="قیمت شرکت"></td><td><input class="price-input" inputmode="numeric" data-id="'+p.id+'" data-list="market" value="'+(market==null?"":market)+'" aria-label="قیمت بازار"></td><td class="delta">'+delta+'</td></tr>'
  }).join("")||'<tr><td colspan="7" class="empty">محصولی با این فیلترها پیدا نشد.</td></tr>';
  document.querySelectorAll(".price-input").forEach(el=>{el.onkeydown=e=>{if(e.key==="Enter")el.blur()};el.onblur=()=>savePrice(el)});
- renderChart(fs,list);renderModelComparison();$("updatedAt").textContent="آخرین همگام‌سازی: "+new Date().toLocaleTimeString("fa-IR")
+ renderChart(fs,list);renderModelComparison()
 }
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function countBy(items,keyFn){const m={};items.forEach(x=>{const k=keyFn(x);m[k]=(m[k]||0)+1});return m}
