@@ -31,7 +31,12 @@ function Auth({ onSignedIn }) {
   const [mode,setMode]=useState("login"), [email,setEmail]=useState(""), [password,setPassword]=useState("");
   const [confirm,setConfirm]=useState(""), [message,setMessage]=useState(""), [busy,setBusy]=useState(false);
   useEffect(()=>{ if(!supabase){setMessage("تنظیمات اتصال پایگاه داده در دسترس نیست.");return;}
-    const recovering=location.hash.includes("type=recovery") || new URLSearchParams(location.search).has("code");
+    const authHash = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const authType = authHash.get("type");
+    // Supabase invite links arrive with type=invite; recovery links use type=recovery.
+    // Both must stay on the password-setup screen instead of auto-entering the portal.
+    const recovering = authType === "invite" || authType === "recovery" ||
+      new URLSearchParams(location.search).has("code");
     if(recovering) setMode("recovery");
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
       if(event==="PASSWORD_RECOVERY") setMode("recovery");
@@ -134,7 +139,20 @@ function App() {
       can_view_supply_chain:!!form.can_view_supply_chain,
       can_manage_supply_chain:!!form.can_manage_supply_chain
     }});
-    if(error)throw error;if(data?.error)throw new Error(data.error);await loadUsers();notify("دعوت‌نامه ارسال شد.");
+    if(error){
+      // Edge Function HTTP errors carry the useful JSON response in error.context.
+      let detail = "";
+      try {
+        const response = error.context;
+        if(response && typeof response.json === "function") {
+          const payload = await response.json();
+          detail = payload?.error || payload?.message || "";
+        }
+      } catch {}
+      throw new Error(detail || error.message || "ارسال دعوت‌نامه ناموفق بود.");
+    }
+    if(data?.error)throw new Error(data.error);
+    await loadUsers();notify("دعوت‌نامه ارسال شد.");
   };
   const saveSupplyPermissions=async(id,canView,canManage)=>{
     if(canManage&&!canView)throw new Error("مجوز مدیریت پایپ مستلزم مجوز مشاهده است.");
