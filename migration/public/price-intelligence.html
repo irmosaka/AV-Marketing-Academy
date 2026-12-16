@@ -139,7 +139,7 @@ async function importWorkbook(file){
  for(let i=0;i<prod.length;i+=100){const {error}=await sb.from("price_products").upsert(prod.slice(i,i+100),{onConflict:"brand_id,model,size,technology"});if(error)throw error}
  const {data:all,error:fetchErr}=await sb.from("price_products").select("id,brand_id,model,size,technology");if(fetchErr)throw fetchErr;
  const ids=new Map(all.map(p=>[[p.brand_id,p.model,p.size,p.technology].join("|"),p.id]));
- const priceRows=rows.map(x=>({product_id:ids.get([x.brand_id,x.model,x.size,x.technology].join("|")),list_type:x.list_type,amount:x.price,updated_by:user.id})).filter(x=>x.product_id);
+ const uniquePriceRows=new Map();rows.forEach(x=>{const productId=ids.get([x.brand_id,x.model,x.size,x.technology].join("|"));if(productId)uniquePriceRows.set(productId+"|"+x.list_type,{product_id:productId,list_type:x.list_type,amount:x.price,updated_by:user.id})});const priceRows=[...uniquePriceRows.values()];
  const batchPayload={file_name:file.name,source_date:$("importDate").value||new Date().toISOString().slice(0,10),uploaded_by:user.id,product_count:prod.length,price_count:priceRows.filter(x=>x.amount!=null).length};
  const {data:batch,error:batchErr}=await sb.from("price_import_batches").insert(batchPayload).select().single();if(batchErr)throw batchErr;
  const snapshots=priceRows.map(x=>({batch_id:batch.id,product_id:x.product_id,list_type:x.list_type,amount:x.amount}));
