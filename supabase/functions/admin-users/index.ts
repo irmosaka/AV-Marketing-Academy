@@ -363,11 +363,20 @@ Deno.serve(async (req) => {
           code: inviteError.code ?? null,
         });
 
-        const msg = /already|registered|exists/i.test(inviteError.message)
-          ? "برای این ایمیل قبلاً حساب کاربری ایجاد شده است."
-          : inviteError.message;
+        const providerMessage = inviteError.message || "Unknown invitation provider error";
+        const alreadyExists = /already|registered|exists/i.test(providerMessage);
+        const rateLimited = /rate.?limit|too many|email.?send|over_email_send_rate_limit/i.test(providerMessage);
+        const msg = alreadyExists
+          ? "برای این ایمیل قبلاً حساب کاربری ایجاد یا دعوت شده است. ابتدا فهرست کاربران را بررسی کنید."
+          : rateLimited
+            ? "محدودیت ارسال ایمیل دعوت اعمال شده است. کمی بعد دوباره تلاش کنید یا تنظیمات SMTP و محدودیت ارسال ایمیل Supabase را بررسی کنید."
+            : "ارسال دعوت‌نامه از سرویس احراز هویت ناموفق بود: " + providerMessage;
 
-        return jsonResponse({ error: msg }, 409, origin);
+        return jsonResponse({
+          error: msg,
+          provider_code: inviteError.code ?? null,
+          provider_status: inviteError.status ?? null,
+        }, alreadyExists ? 409 : rateLimited ? 429 : 502, origin);
       }
 
       if (!inviteData.user) {
