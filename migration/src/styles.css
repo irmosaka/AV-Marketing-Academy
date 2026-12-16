@@ -802,3 +802,37 @@ body{background:#030b19}
   .price-intelligence-embed-head h3{font-size:16px}
   .price-intelligence-embed iframe{height:2500px}
 }
+
+
+/* Dashboard directory: concise summary cards, with full reports on their own view */
+.price-summary-card{
+ grid-column:span 2;display:flex;flex-direction:column;gap:11px;min-width:0;
+ min-height:235px;padding:22px!important;overflow:hidden;cursor:pointer;
+ border:1px solid #28618f!important;border-radius:19px!important;
+ background:radial-gradient(ellipse at 8% 100%,#087bb333,transparent 48%),linear-gradient(140deg,#102d4b,#091a2d)!important;
+ color:#eaf4ff;transition:transform .18s,border-color .18s,box-shadow .18s;
+}
+.price-summary-card:hover{transform:translateY(-3px);border-color:#4aa9ec!important;box-shadow:0 14px 34px #001b3588}
+.price-summary-top{display:flex;align-items:center;justify-content:space-between;color:#69baf4;font-size:9px;letter-spacing:1.2px;font-weight:800}
+.price-summary-top b{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#14649b55;color:#9bd8ff;font-size:17px}
+.price-summary-card h3{margin:0!important;font-size:20px!important;color:#f3f8ff}
+.price-summary-card>p{margin:0;max-width:760px;color:#a9bfd5;font-size:11px;line-height:1.9}
+.price-summary-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:3px}
+.price-summary-kpis>div{display:grid;gap:3px;padding:10px 12px;border:1px solid #365a7d66;border-radius:11px;background:#061b30aa}
+.price-summary-kpis b{font-size:20px;color:#eaf6ff;font-variant-numeric:tabular-nums}
+.price-summary-kpis small{font-size:9px;color:#8eabc7}
+.price-summary-foot{margin-top:auto;color:#7ac7ff;font-size:10px;font-weight:700}
+.price-intelligence-detail{margin-top:0}
+.price-intelligence-detail iframe{height:calc(100vh - 190px);min-height:760px}
+[data-theme="light"] .price-summary-card{background:linear-gradient(140deg,#f6fbff,#e5f1fa)!important;border-color:#bbd2e5!important;color:#24435e}
+[data-theme="light"] .price-summary-card h3,[data-theme="light"] .price-summary-kpis b{color:#1e3b56}
+[data-theme="light"] .price-summary-card>p,[data-theme="light"] .price-summary-kpis small{color:#607b95}
+[data-theme="light"] .price-summary-kpis>div{background:#fff;border-color:#d0dfeb}
+@media(max-width:700px){
+ .price-summary-card{grid-column:1/-1;padding:17px!important}
+ .price-summary-card h3{font-size:17px!important}
+ .price-summary-kpis{gap:7px}
+ .price-summary-kpis>div{padding:9px 8px}
+ .price-summary-kpis b{font-size:17px}
+ .price-intelligence-detail iframe{height:calc(100vh - 210px);min-height:900px}
+}
