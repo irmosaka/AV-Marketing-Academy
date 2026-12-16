@@ -112,9 +112,40 @@ function subscribe(){if(channel)sb.removeChannel(channel);channel=sb.channel("pr
 $("addBrand").onclick=()=>{$("brandModal").classList.remove("hidden")};$("addProduct").onclick=()=>{$("productModal").classList.remove("hidden")};document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).classList.add("hidden"));
 $("saveBrand").onclick=async()=>{const name=$("newBrandName").value.trim();if(!name)return toast("نام برند را وارد کنید.");const {error}=await sb.from("price_brands").insert({name,created_by:user.id});if(error)return toast("ثبت برند ناموفق بود: "+error.message);$("brandModal").classList.add("hidden");$("newBrandName").value="";await loadAll();toast("برند اضافه شد.")};
 $("saveProduct").onclick=async()=>{const row={brand_id:$("newBrand").value,model:$("newModel").value.trim(),size:normalizeSize($("newSize").value),technology:$("newTech").value.trim(),created_by:user.id};if(!row.brand_id||!row.model||!row.size||!row.technology)return toast("همه مشخصات محصول را تکمیل کنید.");const {error}=await sb.from("price_products").insert(row);if(error)return toast("ثبت محصول ناموفق بود: "+error.message);$("productModal").classList.add("hidden");["newModel","newSize","newTech"].forEach(id=>$(id).value="");await loadAll();toast("محصول اضافه شد.")};
-async function importWorkbook(file){const buf=await file.arrayBuffer(),book=XLSX.read(buf,{type:"array",cellDates:false}),sheet=book.Sheets["Price Panel"];if(!sheet)throw Error("شیت Price Panel در فایل پیدا نشد.");const range=XLSX.utils.decode_range(sheet["!ref"]),brandNames=["اسنوا","دوو","ایکس‌ویژن","TCL","جی‌پلاس","سام","توشیبا","هایسنس","JVC","سامسونگ","LG","Xiaomi","Sony"],brandMap=new Map(brands.map(b=>[b.name,b.id]));for(const name of brandNames){if(!brandMap.has(name)){const {data,error}=await sb.from("price_brands").upsert({name,created_by:user.id},{onConflict:"name"}).select().single();if(error)throw error;brandMap.set(name,data.id)}}let size="";const rows=[];for(const [start,end,list_type] of [[7,35,"company"],[38,63,"market"]]){let currentTech="";for(let r=start;r<=end;r++){const sv=sheet[XLSX.utils.encode_cell({r:r-1,c:2})]?.v;if(sv)size=String(sv).replace(/\n/g," / ").trim();const techCell=sheet[XLSX.utils.encode_cell({r:r-1,c:3})]?.v;if(techCell)currentTech=String(techCell).trim();const tech=currentTech;if(!tech)continue;for(let i=0;i<brandNames.length;i++){const col=4+i*3,model=sheet[XLSX.utils.encode_cell({r:r-1,c:col})]?.v;if(!model||String(model).trim()==="-"||String(model).trim()===".")continue;let price=sheet[XLSX.utils.encode_cell({r:r-1,c:col+1})]?.v;if(typeof price!=="number"||!Number.isFinite(price))price=null;rows.push({brand_id:brandMap.get(brandNames[i]),model:String(model).trim(),size:normalizeSize(size),technology:String(tech).trim(),list_type,price})}}}
-const unique=new Map();rows.forEach(x=>unique.set([x.brand_id,x.model,x.size,x.technology].join("|"),x));const prod=[...unique.values()].map(({brand_id,model,size,technology})=>({brand_id,model,size,technology,created_by:user.id}));for(let i=0;i<prod.length;i+=100){const {error}=await sb.from("price_products").upsert(prod.slice(i,i+100),{onConflict:"brand_id,model,size,technology"});if(error)throw error}
-const {data:all,error:fetchErr}=await sb.from("price_products").select("id,brand_id,model,size,technology");if(fetchErr)throw fetchErr;const ids=new Map(all.map(p=>[[p.brand_id,p.model,p.size,p.technology].join("|"),p.id]));const priceRows=rows.map(x=>({product_id:ids.get([x.brand_id,x.model,x.size,x.technology].join("|")),list_type:x.list_type,amount:x.price,updated_by:user.id})).filter(x=>x.product_id);for(let i=0;i<priceRows.length;i+=100){const {error}=await sb.from("price_entries").upsert(priceRows.slice(i,i+100),{onConflict:"product_id,list_type"});if(error)throw error}await loadAll();toast("ورود اکسل انجام شد: "+prod.length+" محصول و "+priceRows.length+" رکورد قیمت.")}
+async function importWorkbook(file){
+ const buf=await file.arrayBuffer(),book=XLSX.read(buf,{type:"array",cellDates:false}),sheet=book.Sheets["Price Panel"];
+ if(!sheet)throw Error("شیت Price Panel در فایل پیدا نشد.");
+ const brandNames=["اسنوا","دوو","ایکس‌ویژن","TCL","جی‌پلاس","سام","توشیبا","هایسنس","JVC","سامسونگ","LG","Xiaomi","Sony"],brandMap=new Map(brands.map(b=>[b.name,b.id]));
+ for(const name of brandNames){if(!brandMap.has(name)){const {data,error}=await sb.from("price_brands").upsert({name,created_by:user.id},{onConflict:"name"}).select().single();if(error)throw error;brandMap.set(name,data.id)}}
+ const rows=[];
+ for(const [start,end,list_type] of [[7,35,"company"],[38,63,"market"]]){
+  let size="",currentTech="";
+  for(let r=start;r<=end;r++){
+   const sv=sheet[XLSX.utils.encode_cell({r:r-1,c:2})]?.v;if(sv)size=String(sv).replace(/\n/g," / ").trim();
+   const techCell=sheet[XLSX.utils.encode_cell({r:r-1,c:3})]?.v;if(techCell)currentTech=String(techCell).trim();
+   if(!currentTech)continue;
+   for(let i=0;i<brandNames.length;i++){
+    const col=4+i*3,model=sheet[XLSX.utils.encode_cell({r:r-1,c:col})]?.v;
+    if(!model||["-","."].includes(String(model).trim()))continue;
+    let price=sheet[XLSX.utils.encode_cell({r:r-1,c:col+1})]?.v;
+    if(typeof price!=="number"||!Number.isFinite(price)||price<0)price=null;
+    rows.push({brand_id:brandMap.get(brandNames[i]),model:String(model).trim(),size:normalizeSize(size),technology:currentTech,list_type,price});
+   }
+  }
+ }
+ const uniqueProducts=new Map();rows.forEach(x=>uniqueProducts.set([x.brand_id,x.model,x.size,x.technology].join("|"),x));
+ const prod=[...uniqueProducts.values()].map(({brand_id,model,size,technology})=>({brand_id,model,size,technology,created_by:user.id}));
+ for(let i=0;i<prod.length;i+=100){const {error}=await sb.from("price_products").upsert(prod.slice(i,i+100),{onConflict:"brand_id,model,size,technology"});if(error)throw error}
+ const {data:all,error:fetchErr}=await sb.from("price_products").select("id,brand_id,model,size,technology");if(fetchErr)throw fetchErr;
+ const ids=new Map(all.map(p=>[[p.brand_id,p.model,p.size,p.technology].join("|"),p.id]));
+ const priceRows=rows.map(x=>({product_id:ids.get([x.brand_id,x.model,x.size,x.technology].join("|")),list_type:x.list_type,amount:x.price,updated_by:user.id})).filter(x=>x.product_id);
+ const batchPayload={file_name:file.name,source_date:$("importDate").value||new Date().toISOString().slice(0,10),uploaded_by:user.id,product_count:prod.length,price_count:priceRows.filter(x=>x.amount!=null).length};
+ const {data:batch,error:batchErr}=await sb.from("price_import_batches").insert(batchPayload).select().single();if(batchErr)throw batchErr;
+ const snapshots=priceRows.map(x=>({batch_id:batch.id,product_id:x.product_id,list_type:x.list_type,amount:x.amount}));
+ for(let i=0;i<snapshots.length;i+=200){const {error}=await sb.from("price_import_entries").insert(snapshots.slice(i,i+200));if(error){await sb.from("price_import_batches").delete().eq("id",batch.id);throw error}}
+ for(let i=0;i<priceRows.length;i+=100){const {error}=await sb.from("price_entries").upsert(priceRows.slice(i,i+100),{onConflict:"product_id,list_type"});if(error)throw error}
+ await loadAll();toast("فایل ثبت شد: "+prod.length+" مدل، "+batchPayload.price_count+" قیمت. حالا با فایل قبلی قابل مقایسه است.")
+}
 $("excelFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{toast("در حال خواندن و ثبت فایل…");await importWorkbook(f)}catch(err){toast("ورود فایل ناموفق بود: "+err.message)}finally{e.target.value=""}};
 start();
 })();
