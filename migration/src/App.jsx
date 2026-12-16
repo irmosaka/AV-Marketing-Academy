@@ -158,7 +158,7 @@ function App() {
     finally{setSupplyLoading(false)}
   },[canViewSupplyChain]);
   useEffect(()=>{if((active==="home"||active==="insights"||active==="supply-chain")&&canViewSupplyChain)loadSupply()},[active,canViewSupplyChain,loadSupply]);
-  useEffect(()=>{if(active!=="insights"||!supabase)return;let live=true;setPriceSummary(p=>({...p,loading:true,error:""}));Promise.all([supabase.from("price_products").select("id,brand_id").eq("active",true),supabase.from("price_brands").select("id"),supabase.from("price_entries").select("amount")]).then(([p,b,e])=>{if(!live)return;const err=p.error||b.error||e.error;if(err){setPriceSummary(x=>({...x,loading:false,error:err.message}));return;}const amounts=(e.data||[]).map(x=>Number(x.amount)).filter(Number.isFinite);setPriceSummary({products:(p.data||[]).length,brands:(b.data||[]).length,prices:amounts.length,average:amounts.length?amounts.reduce((a,v)=>a+v,0)/amounts.length:null,loading:false,error:""});}).catch(err=>{if(live)setPriceSummary(x=>({...x,loading:false,error:err.message||"خطا در دریافت خلاصه قیمت‌ها"}))});return()=>{live=false}},[active,user]);
+  useEffect(()=>{if(!["home","insights"].includes(active)||!supabase)return;let live=true;setPriceSummary(p=>({...p,loading:true,error:""}));Promise.all([supabase.from("price_products").select("id,brand_id").eq("active",true),supabase.from("price_brands").select("id"),supabase.from("price_entries").select("amount")]).then(([p,b,e])=>{if(!live)return;const err=p.error||b.error||e.error;if(err){setPriceSummary(x=>({...x,loading:false,error:err.message}));return;}const amounts=(e.data||[]).map(x=>Number(x.amount)).filter(Number.isFinite);setPriceSummary({products:(p.data||[]).length,brands:(b.data||[]).length,prices:amounts.length,average:amounts.length?amounts.reduce((a,v)=>a+v,0)/amounts.length:null,loading:false,error:""});}).catch(err=>{if(live)setPriceSummary(x=>({...x,loading:false,error:err.message||"خطا در دریافت خلاصه قیمت‌ها"}))});return()=>{live=false}},[active,user]);
   const addSupplyLine=async form=>{
     if(!canManageSupplyChain)throw new Error("مجوز ثبت اطلاعات ندارید.");
     const payload={model_code:form.model_code.trim(),product_name:form.product_name.trim(),brand:form.brand.trim()||null,supplier_name:form.supplier_name.trim()||null,order_reference:form.order_reference.trim()||null,order_group:form.order_group.trim()||null,order_date:form.order_date||null,quantity:Number(form.quantity),source_status:form.source_status.trim()||form.stage,stage:form.stage,shipment_reference:form.shipment_reference.trim()||null,origin_location:form.origin_location.trim()||null,current_location:form.current_location.trim()||null,destination_location:form.destination_location.trim()||null,created_by:user.id};
@@ -243,6 +243,15 @@ function App() {
       <section className="av-hero">
         <div className="av-hero-copy"><span className="av-eyebrow">AV INTELLIGENCE · PRODUCT & BUSINESS</span><h1>مرکز دانش و هوشمندی <em>محصولات</em></h1><p>یک دید، یک کنترل، یک تصمیم بهتر</p><button className="av-primary" onClick={()=>navClick("insights")}>مشاهده داشبوردها <span>←</span></button></div>
         <div className="av-harbor" aria-hidden="true"/>
+      </section>
+      <section className="av-market-panel">
+        <div className="av-market-copy"><span className="av-eyebrow">TV MARKET INTELLIGENCE</span><h2>نبض بازار و رصد قیمت تلویزیون</h2><p>پایش قیمت شرکت و بازار، مقایسه جایگاه برندها و رصد تغییرات رقبا در یک نمای مدیریتی.</p><button onClick={()=>navClick("price-intelligence")}>ورود به داشبورد هوشمندی قیمت <span>←</span></button></div>
+        <div className="av-market-metrics">
+          <div><b>{priceSummary.loading?"…":fmtFa(priceSummary.products)}</b><small>مدل فعال</small></div>
+          <div><b>{priceSummary.loading?"…":fmtFa(priceSummary.brands)}</b><small>برند تحت رصد</small></div>
+          <div><b>{priceSummary.loading?"…":fmtFa(priceSummary.prices)}</b><small>قیمت ثبت‌شده</small></div>
+          <div><b>{priceSummary.loading?"…":priceSummary.average==null?"—":fmtFa(priceSummary.average)}</b><small>میانگین قیمت (ریال)</small></div>
+        </div>
       </section>
       <section className="av-kpis">
         <article className="av-kpi kpi-blue"><span className="kpi-icon">▤</span><div><b>{articles.length.toLocaleString("fa-IR")}</b><small>مقاله و دانش فنی</small></div><span className="kpi-spark">⌁⌁⌁</span></article>
