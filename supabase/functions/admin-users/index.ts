@@ -429,6 +429,41 @@ Deno.serve(async (req) => {
     }
 
     // --------------------------------------------------
+    // 8. DELETE USER
+    // --------------------------------------------------
+
+    if (body.action === "delete") {
+      stage = "delete_user_validation";
+      const targetId = typeof body.user_id === "string" ? body.user_id.trim() : "";
+      if (!targetId) return jsonResponse({ error: "شناسه کاربر معتبر نیست." }, 400, origin);
+      if (targetId === callerData.user.id) {
+        return jsonResponse({ error: "امکان حذف حساب خودتان وجود ندارد." }, 400, origin);
+      }
+
+      stage = "delete_user_profile_lookup";
+      const { data: target, error: targetError } = await adminClient
+        .from("profiles").select("id, role").eq("id", targetId).maybeSingle();
+      if (targetError) throw targetError;
+
+      if (target?.role === "admin") {
+        const { count, error: countError } = await adminClient
+          .from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin");
+        if (countError) throw countError;
+        if ((count ?? 0) <= 1) {
+          return jsonResponse({ error: "حذف آخرین مدیر سامانه مجاز نیست. ابتدا مدیر دیگری تعیین کنید." }, 409, origin);
+        }
+      }
+
+      stage = "delete_auth_user";
+      const { error: deleteError } = await adminClient.auth.admin.deleteUser(targetId);
+      if (deleteError) {
+        console.error("admin-users delete user failed:", { stage, userId: targetId, code: deleteError.code ?? null, message: deleteError.message });
+        throw deleteError;
+      }
+      return jsonResponse({ success: true, user_id: targetId }, 200, origin);
+    }
+
+    // --------------------------------------------------
     // 8. CHANGE USER ACADEMY ROLE
     // --------------------------------------------------
 
@@ -497,7 +532,7 @@ Deno.serve(async (req) => {
     }
 
     // --------------------------------------------------
-    // 9. UNKNOWN ACTION
+    // 10. UNKNOWN ACTION
     // --------------------------------------------------
 
     return jsonResponse({ error: "Unknown action." }, 400, origin);
