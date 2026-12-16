@@ -836,3 +836,25 @@ body{background:#030b19}
  .price-summary-kpis b{font-size:17px}
  .price-intelligence-detail iframe{height:calc(100vh - 210px);min-height:900px}
 }
+
+
+/* Full-viewport price intelligence workspace */
+.price-intelligence-detail{
+ position:fixed!important;inset:0!important;z-index:10000!important;
+ display:flex;flex-direction:column;width:100vw;height:100dvh;max-width:none;
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+ overflow:hidden;background:#081525!important;box-shadow:none!important;
+}
+.price-intelligence-overlay-head{
+ flex:0 0 48px;display:flex;align-items:center;justify-content:space-between;
+ gap:12px;padding:5px 16px;background:#0d1d31;border-bottom:1px solid #294c70;
+}
+.price-intelligence-overlay-head>span{font-size:10px;letter-spacing:1.4px;color:#75b9ed;font-weight:800}
+.price-intelligence-detail iframe{
+ display:block;flex:1 1 auto;width:100%;height:auto!important;min-height:0;
+ border:0;background:#081525;
+}
+@media(max-width:700px){
+ .price-intelligence-overlay-head{flex-basis:46px;padding:4px 10px}
+ .price-intelligence-overlay-head>span{font-size:8px}
+}
