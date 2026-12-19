@@ -163,7 +163,7 @@ function App() {
       throw new Error(detail || error.message || "ارسال دعوت‌نامه ناموفق بود.");
     }
     if(data?.error)throw new Error(data.error);
-    await loadUsers();notify("دعوت‌نامه ارسال شد.");
+    await loadUsers();setModal(null);notify("دعوت‌نامه ارسال شد.");
   };
   const saveSupplyPermissions=async(id,canView,canManage)=>{
     if(canManage&&!canView)throw new Error("مجوز مدیریت پایپ مستلزم مجوز مشاهده است.");
