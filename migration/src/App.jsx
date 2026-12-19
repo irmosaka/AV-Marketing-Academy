@@ -19,8 +19,7 @@ const categories = {
   market:"هوشمندی بازار", competitor:"دانشنامه رقبا", general:"مبانی و دانش عمومی"
 };
 const nav = [
-  { title:"فضای دانش", items:[["home","خانه","⌂"],["insights","داشبوردها و گزارش‌ها","◫"],["knowledge","دانشنامه تخصصی","▤"],["documents","مرکز اسناد","▧"]] },
-  { title:"مدیریت", items:[["admin","مدیریت پرتال","⚙"]] }
+  { title:"فضای دانش", items:[["home","خانه","⌂"],["insights","داشبوردها و گزارش‌ها","◫"],["knowledge","دانشنامه تخصصی","▤"],["documents","مرکز اسناد","▧"],["admin","مدیریت کاربران","⚙"]] }
 ];
 const fmtFa = v => v==null?"—":Number(v).toLocaleString("fa-IR",{maximumFractionDigits:0});
 const faDate = v => v ? new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium"}).format(new Date(v)) : "—";
@@ -32,11 +31,12 @@ function Auth({ onSignedIn }) {
   const [confirm,setConfirm]=useState(""), [message,setMessage]=useState(""), [busy,setBusy]=useState(false);
   useEffect(()=>{ if(!supabase){setMessage("تنظیمات اتصال پایگاه داده در دسترس نیست.");return;}
     const authHash = new URLSearchParams(location.hash.replace(/^#/, ""));
-    const authType = authHash.get("type");
-    // Supabase invite links arrive with type=invite; recovery links use type=recovery.
-    // Both must stay on the password-setup screen instead of auto-entering the portal.
+    const authQuery = new URLSearchParams(location.search);
+    const authType = authHash.get("type") || authQuery.get("type");
+    // Invite and recovery links are single-use credentials. Keep either flow on
+    // the password-setup screen, regardless of whether Supabase returns a hash or PKCE code.
     const recovering = authType === "invite" || authType === "recovery" ||
-      new URLSearchParams(location.search).has("code");
+      authQuery.has("code");
     if(recovering) setMode("recovery");
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
       if(event==="PASSWORD_RECOVERY") setMode("recovery");
@@ -554,16 +554,31 @@ function sanitizeRichHtml(input){
 }
 function ProfileSettings({profile,user,theme,onThemeChange,onSave,onUploadAvatar}){
  const [name,setName]=useState(profile.display_name||user.email?.split("@")[0]||""),[job,setJob]=useState(profile.job_title||""),[department,setDepartment]=useState(profile.department||""),[avatar,setAvatar]=useState(profile.avatar_url||""),[source,setSource]=useState(""),[zoom,setZoom]=useState(1),[offsetX,setOffsetX]=useState(50),[offsetY,setOffsetY]=useState(50),[busy,setBusy]=useState(false),[err,setErr]=useState("");
+ const [currentPassword,setCurrentPassword]=useState(""),[newPassword,setNewPassword]=useState(""),[confirmPassword,setConfirmPassword]=useState(""),[passwordBusy,setPasswordBusy]=useState(false),[passwordMessage,setPasswordMessage]=useState("");
  const imgRef=useRef(null);
  useEffect(()=>()=>{if(source)URL.revokeObjectURL(source)},[source]);
  const chooseImage=e=>{const f=e.target.files?.[0];if(!f)return;if(!["image/png","image/jpeg","image/webp","image/gif"].includes(f.type)){setErr("فرمت تصویر باید PNG، JPG، WEBP یا GIF باشد.");return}if(f.size>10*1024*1024){setErr("حجم تصویر نباید بیشتر از ۱۰ مگابایت باشد.");return}setErr("");setSource(URL.createObjectURL(f));setZoom(1);setOffsetX(50);setOffsetY(50);e.target.value=""};
  const makeCroppedFile=()=>new Promise((resolve,reject)=>{const img=imgRef.current;if(!img||!img.naturalWidth)return reject(new Error("تصویر برای برش آماده نیست."));const side=Math.min(img.naturalWidth,img.naturalHeight)/zoom;const sx=(img.naturalWidth-side)*(offsetX/100),sy=(img.naturalHeight-side)*(offsetY/100);const canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;const ctx=canvas.getContext("2d");ctx.drawImage(img,sx,sy,side,side,0,0,512,512);canvas.toBlob(blob=>{if(!blob)return reject(new Error("ساخت تصویر برش‌خورده ناموفق بود."));resolve(new File([blob],"profile-avatar.webp",{type:"image/webp"}))},"image/webp",.9)});
  const save=async e=>{e.preventDefault();setBusy(true);setErr("");try{let url=avatar;if(source){const cropped=await makeCroppedFile();url=await onUploadAvatar(cropped)}await onSave({display_name:name,job_title:job,department,avatar_url:url,theme_preference:theme});setAvatar(url);setSource("")}catch(e){setErr(e.message)}finally{setBusy(false)}};
+ const changePassword=async e=>{e.preventDefault();setPasswordBusy(true);setPasswordMessage("");try{
+   if(newPassword.length<8)throw new Error("رمز جدید باید حداقل ۸ کاراکتر باشد.");
+   if(newPassword!==confirmPassword)throw new Error("تکرار رمز جدید مطابقت ندارد.");
+   const {error:verifyError}=await supabase.auth.signInWithPassword({email:user.email,password:currentPassword});
+   if(verifyError)throw new Error("رمز فعلی صحیح نیست؛ تغییر رمز انجام نشد.");
+   const {error:updateError}=await supabase.auth.updateUser({password:newPassword});
+   if(updateError)throw updateError;
+   setCurrentPassword("");setNewPassword("");setConfirmPassword("");
+   setPasswordMessage("رمز عبور با موفقیت تغییر کرد. از این پس با رمز جدید در مرورگرهای دیگر نیز وارد شوید.");
+  }catch(e){setPasswordMessage(e.message||"تغییر رمز عبور ناموفق بود.");}finally{setPasswordBusy(false)}};
  return <section className="profile-page"><div className="section-head"><div><div className="eyebrow">MY ACCOUNT</div><h2>پروفایل و تنظیمات شخصی</h2><p>اطلاعات و ظاهر فضای کاری برای حساب شما ذخیره می‌شود.</p></div></div>
  <form className="profile-card" onSubmit={save}><div className="profile-identity"><div className="profile-avatar">{source?<img src={source} alt="پیش‌نمایش تصویر"/>:avatar?<img src={avatar} alt="تصویر پروفایل"/>:<span>{(name||"AV").slice(0,1)}</span>}</div><div><h3>{name||"کاربر پرتال"}</h3><p>{user.email}</p><label className="upload-avatar">انتخاب تصویر پروفایل<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={chooseImage}/></label></div></div>
  {source&&<div className="avatar-crop-panel"><div className="avatar-crop-layout"><div className="avatar-crop-stage"><img ref={imgRef} src={source} alt="تصویر برای برش" style={{transform:"scale("+zoom+")",objectPosition:offsetX+"% "+offsetY+"%"}}/></div><div className="avatar-crop-controls"><b>تنظیم کادر تصویر</b><label>بزرگ‌نمایی <strong>{zoom.toFixed(1)}×</strong><input type="range" min="1" max="3" step=".05" value={zoom} onChange={e=>setZoom(Number(e.target.value))}/></label><label>موقعیت افقی<input type="range" min="0" max="100" value={offsetX} onChange={e=>setOffsetX(Number(e.target.value))}/></label><label>موقعیت عمودی<input type="range" min="0" max="100" value={offsetY} onChange={e=>setOffsetY(Number(e.target.value))}/></label><small>خروجی نهایی به‌صورت مربع ۵۱۲×۵۱۲ ذخیره و در سایت به شکل دایره نمایش داده می‌شود.</small></div></div><img className="avatar-source-hidden" src={source} onLoad={e=>{imgRef.current=e.currentTarget}} alt=""/></div>}
  <div className="profile-fields"><label>نام نمایشی<input value={name} onChange={e=>setName(e.target.value)} required maxLength={80}/></label><label>عنوان شغلی<input value={job} onChange={e=>setJob(e.target.value)} maxLength={100} placeholder="مثلاً مدیر محصول"/></label><label>واحد سازمانی<input value={department} onChange={e=>setDepartment(e.target.value)} maxLength={100} placeholder="مثلاً بازاریابی"/></label><label>ایمیل حساب<input value={user.email||""} disabled/></label><label>حالت نمایش<select value={theme} onChange={e=>onThemeChange(e.target.value)}><option value="dark">تاریک</option><option value="light">روشن</option><option value="auto">خودکار بر اساس سیستم</option></select></label></div>
- {err&&<p className="form-error">{err}</p>}<div className="actions"><Button variant="filled" type="submit" loading={busy}>ذخیره تغییرات پروفایل</Button></div></form></section>
+ {err&&<p className="form-error">{err}</p>}<div className="actions"><Button variant="filled" type="submit" loading={busy}>ذخیره تغییرات پروفایل</Button></div></form>
+ <form className="profile-card password-card" onSubmit={changePassword}><div className="section-head"><div><div className="eyebrow">ACCOUNT SECURITY</div><h3>تغییر رمز عبور</h3><p>برای امنیت حساب، ابتدا رمز فعلی را تأیید و سپس رمز جدید را ثبت کنید.</p></div></div>
+ <div className="profile-fields"><label>رمز عبور فعلی<input type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} required/></label><label>رمز عبور جدید<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={8} required/></label><label>تکرار رمز عبور جدید<input type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} minLength={8} required/></label></div>
+ {passwordMessage&&<p className={passwordMessage.includes("موفقیت")?"form-success":"form-error"}>{passwordMessage}</p>}<div className="actions"><Button variant="filled" type="submit" loading={passwordBusy}>ثبت رمز جدید</Button></div></form>
+ </section>
 }
 function ArticleEditor({article,onSave,onClose,onUploadImage}){
  const editorRef=useRef(null), imageInput=useRef(null);
