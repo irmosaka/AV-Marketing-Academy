@@ -429,6 +429,58 @@ Deno.serve(async (req) => {
     }
 
     // --------------------------------------------------
+    // RESET USER PASSWORD (ADMIN ONLY)
+    // --------------------------------------------------
+
+    if (body.action === "reset_password") {
+      stage = "reset_password_validation";
+
+      const targetId =
+        typeof body.user_id === "string" ? body.user_id.trim() : "";
+      const password =
+        typeof body.password === "string" ? body.password : "";
+
+      if (!targetId) {
+        return jsonResponse({ error: "شناسه کاربر معتبر نیست." }, 400, origin);
+      }
+      if (password.length < 8 || password.length > 128) {
+        return jsonResponse({ error: "رمز جدید باید حداقل ۸ و حداکثر ۱۲۸ کاراکتر باشد." }, 400, origin);
+      }
+
+      stage = "reset_password_target_lookup";
+      const { data: targetData, error: targetLookupError } =
+        await adminClient.auth.admin.getUserById(targetId);
+
+      if (targetLookupError) throw targetLookupError;
+      if (!targetData.user) {
+        return jsonResponse({ error: "کاربر موردنظر پیدا نشد." }, 404, origin);
+      }
+
+      stage = "reset_password_update";
+      const { error: passwordUpdateError } =
+        await adminClient.auth.admin.updateUserById(targetId, {
+          password,
+        });
+
+      if (passwordUpdateError) {
+        console.error("admin-users password reset failed:", {
+          stage,
+          userId: targetId,
+          code: passwordUpdateError.code ?? null,
+          message: passwordUpdateError.message,
+        });
+        throw passwordUpdateError;
+      }
+
+      console.info("admin-users password reset completed:", {
+        userId: targetId,
+        performedBy: callerData.user.id,
+      });
+
+      return jsonResponse({ success: true, user_id: targetId }, 200, origin);
+    }
+
+    // --------------------------------------------------
     // 8. DELETE USER
     // --------------------------------------------------
 
