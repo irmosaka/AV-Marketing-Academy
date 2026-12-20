@@ -7,7 +7,6 @@ Configure these repository Actions secrets before enabling scheduled runs:
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
-- `DIGIKALA_MCP_URL` (the approved MCP HTTP endpoint; keep this configurable)
 - Optional: `TOROB_API_BASE` (defaults to Torob's public search API base)
 
 The service-role key is used only in the GitHub Actions runner. Never put it in React, HTML, Vite variables, or committed files.
@@ -26,5 +25,5 @@ The service-role key is used only in the GitHub Actions runner. Never put it in 
 - The collector uses conservative pacing and records run status, failures and freshness.
 
 ## Source limitations
-Digikala uses the read-only MCP protocol already used by the Apple-to-Apple prototype. This is an unofficial dependency and can be rate-limited or blocked upstream. The endpoint must be provided as a secret and monitored.
-Torob's unofficial public search/detail endpoints are not a guaranteed commercial API. The official Torob Sync repository documents a merchant-to-Torob product feed, not a competitor-price lookup API. Validate current endpoint access and terms before treating this connector as production-grade.
+Digikala collection calls the current public product endpoint directly (`/product/v1/products/{id}/`). This is an unofficial public web endpoint, not a contracted commercial API; it may change, rate-limit or block automated traffic. The previous third-party MCP endpoint is intentionally not used because its server is an independent dependency and its published project license is non-commercial.
+Torob collection calls the public search endpoint (`/v4/base-product/search/`) and reads the result-card price in Toman. This is also an unofficial endpoint, not a guaranteed commercial API. The official Torob Sync repository documents a merchant-to-Torob product feed, not a competitor-price lookup API. Validate current endpoint access and terms before treating either connector as production-grade.
