@@ -23,6 +23,9 @@ MODE = os.getenv("COLLECT_MODE", "both")
 HEADERS = {"User-Agent": "AV-Market-Intelligence/1.0 (+scheduled market research)", "Accept": "application/json"}
 S = requests.Session()
 S.headers.update(HEADERS)
+MARKET_HTTP_PROXY = os.getenv("MARKET_HTTP_PROXY", "").strip()
+if MARKET_HTTP_PROXY:
+    S.proxies.update({"http": MARKET_HTTP_PROXY, "https": MARKET_HTTP_PROXY})
 retry = Retry(total=4, connect=3, read=3, status=4, backoff_factor=1.5, status_forcelist=(429, 500, 502, 503, 504), allowed_methods=frozenset(["GET"]))
 adapter = HTTPAdapter(max_retries=retry, pool_connections=8, pool_maxsize=8)
 S.mount("https://", adapter)
