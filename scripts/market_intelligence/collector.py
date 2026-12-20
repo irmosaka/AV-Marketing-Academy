@@ -268,6 +268,125 @@ def collect_torob(products: list[dict]) -> tuple[int, int]:
     return inserted, failed
 
 
+def ascii_digits(value: Any) -> str:
+    table = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    return str(value or "").translate(table)
+
+
+def price_from_text(value: Any) -> int | None:
+    digits = re.sub(r"[^0-9]", "", ascii_digits(value))
+    try:
+        return int(digits) if digits else None
+    except ValueError:
+        return None
+
+
+def brand_from_title(title: str) -> str | None:
+    text = str(title or "").lower().replace("‌", " ")
+    brands = [
+        (("اسنوا", "snowa"), "اسنوا"), (("دوو", "daewoo"), "دوو"),
+        (("سامسونگ", "samsung"), "سامسونگ"), (("ال جی", "ال‌جی", "lg"), "ال‌جی"),
+        (("هایسنس", "hisense"), "هایسنس"), (("پاناسونیک", "panasonic"), "پاناسونیک"),
+        (("سونی", "sony"), "سونی"), (("ایکس ویژن", "ایکس‌ویژن", "x.vision", "xvision"), "ایکس‌ویژن"),
+        (("آیوا", "aiwa"), "آیوا"), (("تی سی ال", "تی‌سی‌ال", "tcl"), "تی‌سی‌ال"),
+        (("جی پلاس", "جی‌پلاس", "gplus", "g-plus"), "جی‌پلاس"), (("جی وی سی", "جی‌وی‌سی", "jvc"), "جی‌وی‌سی"),
+        (("توشیبا", "toshiba"), "توشیبا"), (("مکسن", "maxeon"), "مکسن"),
+        (("دنای", "denay"), "دنای"), (("سام", "sam"), "سام")
+    ]
+    for keys, label in brands:
+        if any(k in text for k in keys):
+            return label
+    return None
+
+
+def product_for_snapshot(title: str, category: str, source: str, source_url: str | None) -> dict | None:
+    brand = brand_from_title(title)
+    model = model_from_title(title)
+    dkp = dkp_id(source_url)
+    product = None
+    if dkp:
+        found = SB.table("market_products").select("*").eq("digikala_product_id", dkp).limit(1).execute().data
+        product = found[0] if found else None
+    if not product and brand and model:
+        found = SB.table("market_products").select("*").eq("brand", brand).eq("model", model).eq("category", category).limit(1).execute().data
+        product = found[0] if found else None
+    if not product:
+        found = SB.table("market_products").select("*").eq("name", title).eq("category", category).limit(1).execute().data
+        product = found[0] if found else None
+    if product:
+        return product
+    size_match = re.search(r"(\\d{2,3})\\s*(?:اینچ|inch)", ascii_digits(title), re.I)
+    size = int(size_match.group(1)) if size_match else None
+    tech = "MiniLED" if re.search(r"mini\\s*led|miniled|مینی", title, re.I) else "OLED" if "oled" in title.lower() or "اولد" in title else "QLED" if "qled" in title.lower() or "کیو ال ای دی" in title else "LED" if "led" in title.lower() or "ال ای دی" in title else None
+    source_key = "price-dashboard:" + source + ":" + (dkp or norm(title))
+    payload = {
+        "source_key": source_key, "name": title, "brand": brand, "model": model,
+        "category": category, "own_brand": brand in ("اسنوا", "دوو"),
+        "size_inches": size, "technology": tech, "digikala_url": source_url if dkp else None,
+        "digikala_product_id": dkp, "metadata": {"catalog_source": "price-dashboard snapshot"}
+    }
+    result = SB.table("market_products").upsert(payload, on_conflict="source_key").execute()
+    return (result.data or [None])[0]
+
+
+def import_price_dashboard_snapshots() -> int:
+    snapshots = [
+        ("digikala", "tv", "2026-10-18", "https://raw.githubusercontent.com/irmosaka/price-dashboard/main/data/tv/digikala-2026-10-18.json"),
+        ("torob", "tv", "2026-10-18", "https://raw.githubusercontent.com/irmosaka/price-dashboard/main/data/tv/torob-2026-10-18.json"),
+        ("digikala", "monitor", "2026-08-22", "https://raw.githubusercontent.com/irmosaka/price-dashboard/main/data/it/digikala-2026-08-22.json"),
+        ("digikala", "monitor", "2026-08-23", "https://raw.githubusercontent.com/irmosaka/price-dashboard/main/data/it/digikala-2026-08-23.json"),
+        ("digikala", "monitor", "2026-08-24", "https://raw.githubusercontent.com/irmosaka/price-dashboard/main/data/it/digikala-2026-08-24.json"),
+        ("digikala", "monitor", "2026-09-07", "https://raw.githubusercontent.com/irmosaka/price-dashboard/main/data/it/digikala-2026-09-07.json")
+    ]
+    inserted = 0
+    for source, category, day, url in snapshots:
+        try:
+            response = S.get(url, timeout=60)
+            response.raise_for_status()
+            rows = response.json()
+            observed = day + "T00:00:00+03:30"
+            for row in rows:
+                cards = []
+                if source == "digikala":
+                    title_keys = [k for k, v in row.items() if k.startswith("ellipsis-2") and isinstance(v, str) and len(v.strip()) > 5]
+                    for title_key in title_keys:
+                        suffix = title_key[len("ellipsis-2"):]
+                        cards.append((row.get(title_key), row.get("flex" + suffix), row.get("block href" + suffix), row))
+                else:
+                    title = row.get("ProductCard_desktop_product-name__JwqeK")
+                    price_text = row.get("ProductCard_desktop_product-price-text__y20OV")
+                    link = row.get("ProductCard_desktop_productImageLink__fluSe href")
+                    if title:
+                        cards.append((title, price_text, link, row))
+                for title, price_text, link, raw in cards:
+                    if not title:
+                        continue
+                    if category == "monitor" and not any(w in title.lower() for w in ("مانیتور", "monitor")):
+                        continue
+                    if category == "tv" and "تلویزیون" not in title.lower() and "television" not in title.lower():
+                        continue
+                    amount = price_from_text(price_text)
+                    amount_rial = rial(amount, "IRT")
+                    if not amount_rial:
+                        continue
+                    product = product_for_snapshot(title, category, source, link)
+                    if not product:
+                        continue
+                    exists = SB.table("market_price_observations").select("id").eq("product_id", product["id"]).eq("source", source).eq("observed_at", observed).limit(1).execute().data
+                    if exists:
+                        continue
+                    SB.table("market_price_observations").insert({
+                        "product_id": product["id"], "source": source, "amount_raw": amount,
+                        "currency": "IRT", "amount_rial": amount_rial, "availability": "unknown",
+                        "source_url": link, "observed_at": observed, "batch_id": BATCH,
+                        "raw_payload": {"catalog_source": "price-dashboard", "snapshot_date": day, "raw_card": raw}
+                    }).execute()
+                    inserted += 1
+        except Exception as e:
+            print(f"[price-dashboard snapshot] {source}/{category}/{day}: {e}", file=sys.stderr)
+    return inserted
+
+
 def main():
     run_id = str(uuid.uuid4())
     start = now_iso()
@@ -275,6 +394,7 @@ def main():
     SB.table("market_ingestion_runs").insert({"id": run_id, "source": "catalog_import" if selected == "catalog" else selected, "status": "running", "started_at": start, "details": {"mode": selected, "batch_id": BATCH}}).execute()
     try:
         imported = import_catalog()
+        snapshot_imported = import_price_dashboard_snapshots()
         rows = SB.table("market_products").select("id,name,brand,model,category,digikala_url,digikala_product_id,torob_url,active").eq("active", True).in_("category", ["tv", "audio", "monitor", "digital"]).execute().data or []
         total_inserted = total_failed = 0
         if selected in ("both", "digikala"):
@@ -285,7 +405,7 @@ def main():
         SB.table("market_ingestion_runs").update({
             "status": status, "finished_at": now_iso(), "products_attempted": len(rows),
             "observations_inserted": total_inserted, "products_failed": total_failed,
-            "details": {"mode": selected, "catalog_products_imported": imported, "batch_id": BATCH}
+            "details": {"mode": selected, "catalog_products_imported": imported, "historical_snapshot_observations_imported": snapshot_imported, "batch_id": BATCH}
         }).eq("id", run_id).execute()
         if status == "failed": raise SystemExit(1)
     except Exception as e:
