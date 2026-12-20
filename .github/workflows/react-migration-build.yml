@@ -16,6 +16,8 @@ on:
       - "package.json"
       - "vite.config.js"
       - "migration/**"
+      - "scripts/market_intelligence/**"
+      - "supabase-market-intelligence-migration.sql"
       - ".github/workflows/react-migration-build.yml"
 
 permissions:
