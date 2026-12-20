@@ -69,7 +69,7 @@ create index if not exists market_observations_batch_idx on public.market_price_
 
 create table if not exists public.market_ingestion_runs (
   id uuid primary key default gen_random_uuid(),
-  source text not null check (source in ('digikala','torob','catalog_import')),
+  source text not null check (source in ('digikala','torob','catalog_import','both')),
   status text not null check (status in ('running','success','partial','failed')),
   started_at timestamptz not null default now(),
   finished_at timestamptz,
