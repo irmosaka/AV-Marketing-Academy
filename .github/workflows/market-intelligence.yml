@@ -36,7 +36,6 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          DIGIKALA_MCP_URL: ${{ secrets.DIGIKALA_MCP_URL }}
           TOROB_API_BASE: ${{ secrets.TOROB_API_BASE }}
           COLLECT_MODE: ${{ github.event.inputs.collect || 'both' }}
         run: python scripts/market_intelligence/collector.py
