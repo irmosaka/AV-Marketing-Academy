@@ -202,7 +202,7 @@ supabase functions deploy admin-users
 - `supabase-market-intelligence-migration.sql`: کاتالوگ محصول مشترک، تطبیق شناسه محصول در منابع، مشاهده‌های تاریخچه قیمت، گزارش اجرای جمع‌آوری داده و View آخرین قیمت.
 - `migration/public/market-intelligence.html`: صفحه پایش قیمت با فیلتر دسته، برند، منبع و جست‌وجو.
 - `migration/public/apple-comparison.html`: انتخاب محصول مبنا و حداکثر سه رقیب، نمایش کارت محصول و جدول اختلاف ویژگی‌ها.
-- `scripts/market_intelligence/collector.py`: واردکردن کاتالوگ Apple-to-Apple و قیمت‌های موجود پنل تلویزیون، سپس دریافت دوره‌ای قیمت از منابع بازار.
+- `scripts/market_intelligence/collector.py`: واردکردن کاتالوگ Apple-to-Apple، قیمت‌های موجود پنل تلویزیون و Snapshotهای تاریخی price-dashboard (تلویزیون ۱۸ اکتبر ۲۰۲۶ و مانیتورهای ۲۲ اوت تا ۷ سپتامبر ۲۰۲۶)، سپس دریافت دوره‌ای قیمت از منابع بازار.
 - `.github/workflows/market-intelligence.yml`: اجرای دستی یا زمان‌بندی‌شده جمع‌آوری داده (هر ۶ ساعت).
 
 ### مدل داده و واحد پول
