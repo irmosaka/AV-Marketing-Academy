@@ -1,83 +1,194 @@
 # AV Knowledge & Intelligence
 
-پرتال داخلی دانش و هوشمندی کسب‌وکار صوتی، تصویری و مارکتینگ.
+پرتال داخلی دانش، هوشمندی بازار و مدیریت کسب‌وکار حوزه صوتی، تصویری و دیجیتال گروه انتخاب.
 
-## Product direction
-- Internal-only workspace with Supabase authentication.
-- Controlled knowledge publishing: draft/review/published/archived.
-- Independent BI module backed by structured, versioned datasets.
-- Private document repository hosted in Supabase Storage.
-- AI-ready data model; AI inference and agents are future phases.
-- Mobile-first Persian RTL interface.
+> این README وضعیت فعلی سورس را مستند می‌کند. وجود یک قابلیت در کد به‌معنای تست انتها‌به‌انتها یا تأیید عملیاتی آن نیست؛ وضعیت تست‌ها و پیش‌نیازهای هر ماژول جداگانه مشخص شده است.
 
-## Repository structure
-- `index.html`: application shell and authentication/recovery screens.
-- `app.css`: responsive design system and mobile-first layouts.
-- `app.js`: Supabase client, auth flow, module navigation and data views.
-- `supabase-config.js`: public Supabase URL + publishable key (client-safe; protected by RLS).
-- `supabase-config.example.js`: configuration template.
-- `supabase-intelligence-migration.sql`: additive database migration for the new product.
-- `supabase-schema.sql`: legacy academy schema; retained for safe migration history.
+## 1) نقشه محصول
 
-## Setup / deployment
-1. In Supabase SQL Editor, review and run `supabase-intelligence-migration.sql` once.
-2. Confirm the existing `profiles` table and `academy_role` values are present. Admin and instructor profiles must be assigned by a trusted administrator.
-3. In Supabase Authentication URL Configuration, set Site URL to the GitHub Pages URL and add that exact URL to Redirect URLs. For GitHub Pages project sites, add `https://OWNER.github.io/REPOSITORY/`.
-4. GitHub Pages should deploy from `main` / root.
-5. Supabase publishable key is intended for browser use. Never put service_role or secret keys in this repository.
-6. Run a controlled test with a learner, instructor and admin account before organizational rollout.
+پرتال از چند ماژول اصلی تشکیل شده است:
 
-## Important current limitations
-- Existing accounts and profile roles are retained.
-- The UI hides retired quiz/certificate flows, but legacy tables and the old assessment Edge Function are intentionally not dropped or deleted.
-- Article creation currently saves drafts. Review/approval publishing UI and full audit event coverage are next implementation steps.
-- BI dashboard builder, Excel ingestion/validation pipeline and dataset versioning UI are planned next.
-- File upload and signed download use the private `portal-documents` bucket and require the SQL migration.
-- AI tables store source/version/chunk/run/feedback metadata. Embedding dimensions and provider-specific vector storage are deferred until model selection; this avoids locking the platform to one AI vendor.
-- This static GitHub Pages frontend uses Supabase Auth + RLS. Any privileged processing, Excel parsing at scale, AI calls, and cross-user administration must run server-side (Edge Functions), never with a service-role key in the browser.
+| ماژول | کاربرد | مسیر/ورودی |
+|---|---|---|
+| فضای دانش | صفحه اصلی، دانشنامه تخصصی، مقالات و دسته‌بندی‌ها | React app |
+| داشبوردها و گزارش‌ها | نمایش داشبوردهای منتشرشده و گزارش‌های مدیریتی | React app |
+| مرکز اسناد | فهرست اسناد منتشرشده و دریافت فایل | React app |
+| زنجیره تأمین | پایش سفارش‌ها/مدل‌ها، مراحل تأمین، وضعیت و سوابق | React app |
+| مدیریت کاربران | دعوت کاربر، مدیریت نقش، حذف کاربر و بازنشانی رمز توسط مدیر | React app + Edge Function |
+| پروفایل | اطلاعات فردی، تصویر، تم و تغییر رمز شخصی | React app |
+| هوشمندی قیمت تلویزیون | قیمت شرکت و بازار، مقایسه برند/مدل، نمودارها، ورود Excel و تاریخچه هفتگی | `price-intelligence.html` |
 
-## Security checklist
-- Enable MFA where supported by organizational policy.
-- Verify RLS on every exposed table and Storage bucket.
-- Do not use public buckets for internal documents.
-- Do not trust UI role checks; database policies are authoritative.
-- Restrict file types and size; scan uploaded files before production use.
-- Define retention and backup policies for datasets and documents.
+آدرس پرتال:
+- `https://irmosaka.github.io/AV-Marketing-Academy/`
 
+آدرس داشبورد قیمت:
+- `https://irmosaka.github.io/AV-Marketing-Academy/price-intelligence.html`
 
-## مدیریت کاربران از داخل پرتال
+## 2) ساختار مخزن
 
-ماژول مدیریت کاربران از طریق Edge Function امن `admin-users` کار می‌کند؛ کلید service-role فقط در Secrets سمت Supabase قرار می‌گیرد و هرگز به مرورگر یا GitHub Pages ارسال نمی‌شود.
+```text
+/
+├── migration/
+│   ├── index.html
+│   ├── src/
+│   │   ├── App.jsx
+│   │   └── styles.css
+│   └── public/
+│       ├── price-intelligence.html
+│       └── supabase-config.js   (در زمان build از ریشه کپی/در دسترس می‌شود)
+├── supabase/
+│   └── functions/
+│       └── admin-users/
+│           └── index.ts
+├── index.html                  # نسخه/پوسته قدیمی
+├── app.js                      # پیاده‌سازی قدیمی؛ مرجع اصلی اپ جدید نیست
+├── app.css                     # استایل نسخه قدیمی
+├── price-intelligence.html     # نسخه هم‌مسیر با فایل public داشبورد قیمت
+├── package.json
+├── vite.config.js
+├── supabase-config.js
+├── supabase-config.example.js
+├── supabase-schema.sql
+├── supabase-intelligence-migration.sql
+├── supabase-price-intelligence-migration.sql
+├── supabase-price-intelligence-weekly-snapshots.sql
+├── supabase-profile-media-migration.sql
+└── supply-chain-replace-tv-orders.sql
+```
 
-### استقرار یک‌باره Edge Function
+**نکته نگهداری:** نسخه React در `migration/src` توسعه داده می‌شود. داشبورد قیمت یک صفحه HTML مستقل در `migration/public` است. نسخه ریشه‌ای `price-intelligence.html` باید با نسخه public همگام بماند؛ تغییر یک نسخه بدون دیگری می‌تواند باعث اختلاف بین محیط توسعه و GitHub Pages شود. فایل‌های ریشه‌ای `app.js` و `app.css` متعلق به نسل قدیمی‌تر هستند و نباید با اپ React اشتباه گرفته شوند.
 
-پیش‌نیاز: Supabase CLI روی سیستم و دسترسی مالک/مدیر پروژه.
+## 3) فناوری‌ها و معماری
+
+- Frontend: React 19، Vite 7، JavaScript و کتابخانه UI `glisse`.
+- صفحه قیمت: HTML/CSS/JavaScript مستقل، Chart.js و SheetJS (XLSX).
+- Backend و احراز هویت: Supabase Auth، Postgres، Row Level Security، Storage و Realtime.
+- عملیات مدیریتی حساس: Supabase Edge Function با نام `admin-users`.
+- استقرار فرانت‌اند: GitHub Pages از طریق GitHub Actions.
+- زبان رابط: فارسی، راست‌چین، فونت Vazirmatn؛ طراحی فعلی عمدتاً Dark/Navy است.
+
+کلید Publishable/Anon در مرورگر قابل استفاده است و امنیت داده باید با RLS و کنترل سمت سرور تأمین شود. کلید `service_role` یا هر Secret نباید در فایل‌های فرانت‌اند، GitHub یا گفتگو قرار گیرد.
+
+## 4) راه‌اندازی محیط توسعه
+
+پیش‌نیاز: Node.js سازگار با Vite 7 و npm.
+
+```bash
+npm install
+npm run dev
+```
+
+ساخت نسخه انتشار:
+
+```bash
+npm run build
+npm run preview
+```
+
+اسکریپت‌های تعریف‌شده در `package.json`:
+- `dev`: اجرای Vite با `vite.config.js`
+- `build`: ساخت نسخه انتشار
+- `preview`: پیش‌نمایش خروجی build
+
+تنظیمات اتصال Supabase در `supabase-config.js` قرار می‌گیرد. برای راه‌اندازی جدید از `supabase-config.example.js` به‌عنوان الگو استفاده کنید و مقادیر پروژه مقصد را در فایل پیکربندی محلی/مناسب محیط استقرار قرار دهید. فقط URL و Publishable/Anon key مجازند؛ Secret key ممنوع است.
+
+## 5) راه‌اندازی Supabase
+
+Migrationها را با توجه به وضعیت دیتابیس مقصد و با بازبینی قبلی اجرا کنید؛ اجرای دوباره یک فایل را بدون بررسی اثرات آن فرض نکنید.
+
+| فایل | هدف |
+|---|---|
+| `supabase-schema.sql` | اسکیمای نسل قبلی/پایه |
+| `supabase-intelligence-migration.sql` | جداول و قابلیت‌های پلتفرم دانش و هوشمندی |
+| `supabase-profile-media-migration.sql` | پشتیبانی تصویر پروفایل و Storage |
+| `supabase-price-intelligence-migration.sql` | برندها، محصولات، قیمت‌ها، تاریخچه تغییر و Realtime |
+| `supabase-price-intelligence-weekly-snapshots.sql` | دسته‌های ورود فایل و ردیف‌های Snapshot هفتگی |
+| `supply-chain-replace-tv-orders.sql` | تغییرات مرتبط با داده‌های سفارش/زنجیره تأمین |
+
+برای داشبورد قیمت، هر دو migration زیر لازم‌اند:
+1. `supabase-price-intelligence-migration.sql`
+2. `supabase-price-intelligence-weekly-snapshots.sql`
+
+پس از اجرای SQL، تنظیمات Realtime، RLS و مجوزهای کاربران را در Supabase بررسی کنید. دسترسی رابط کاربری جایگزین سیاست امنیتی دیتابیس نیست.
+
+### احراز هویت و URLها
+
+در Supabase → Authentication → URL Configuration:
+- Site URL را روی آدرس نهایی پرتال تنظیم کنید.
+- آدرس کامل GitHub Pages را به Redirect URLs اضافه کنید:
+  `https://irmosaka.github.io/AV-Marketing-Academy/`
+- مسیرهای Invite و Recovery باید به همین دامنه/مسیر هدایت شوند.
+- ارسال دعوت‌نامه و بازیابی رمز به تنظیم درست SMTP و قالب ایمیل Supabase وابسته است. محدودیت سرویس ایمیل پیش‌فرض می‌تواند ارسال گروهی را متوقف کند.
+
+### Edge Function مدیریت کاربران
+
+فایل تابع:
+`supabase/functions/admin-users/index.ts`
+
+تابع برای عملیات مدیریتی از دسترسی سمت سرور استفاده می‌کند. استقرار نمونه با Supabase CLI:
 
 ```bash
 supabase login
-supabase link --project-ref tihmefrvlstiskdygwlb
+supabase link --project-ref YOUR_PROJECT_REF
 supabase secrets set SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
 supabase functions deploy admin-users
 ```
 
-- مقدار `YOUR_SERVICE_ROLE_KEY` را فقط در ترمینال خودت جایگزین کن؛ آن را در چت، فایل یا GitHub قرار نده.
-- `SUPABASE_URL` و `SUPABASE_ANON_KEY` در محیط Edge Function به‌صورت پیش‌فرض در دسترس‌اند.
-- Origin مجاز فعلی تابع `https://irmosaka.github.io` است و redirect دعوت‌نامه روی `https://irmosaka.github.io/AV-Marketing-Academy/` تنظیم شده است.
-- در Supabase Dashboard > Authentication > URL Configuration مطمئن شو آدرس `https://irmosaka.github.io/AV-Marketing-Academy/` در Redirect URLs وجود دارد.
-- ارسال دعوت‌نامه به SMTP/Email Provider فعال و قابل تحویل در پروژه Supabase نیاز دارد. اگر ایمیل ارسال نشود، ابتدا SMTP و قالب Invite User را بررسی کن.
-- مدیر واردشده از پنل سایت می‌تواند فهرست کاربران را ببیند، کاربر جدید دعوت کند و نقش سایر کاربران را تغییر دهد. تغییر نقش حساب خودش و تنزل آخرین مدیر عمداً مسدود شده است.
-- تابع برای هر درخواست JWT را اعتبارسنجی می‌کند و نقش `admin` را مستقیماً از جدول `profiles` می‌خواند؛ پنهان‌بودن دکمه در UI به‌تنهایی مبنای امنیت نیست.
+مقدار Secret را فقط در محیط امن خودتان وارد کنید. آن را در مخزن یا چت قرار ندهید. تابع باید JWT درخواست‌کننده و نقش مدیر را سمت سرور اعتبارسنجی کند؛ مخفی کردن دکمه در رابط کاربری کنترل امنیتی محسوب نمی‌شود.
 
-### نکته دیتابیس
+## 6) داشبورد هوشمندی قیمت تلویزیون
 
-این قابلیت از جدول و enum موجود `profiles` / `academy_role` و سه نقش `learner`, `instructor`, `admin` استفاده می‌کند. برای افزودن این ماژول، جدول جدید یا تغییر enum لازم نیست. Migration قبلی را برای این قابلیت دوباره اجرا نکن؛ ابتدا Edge Function را Deploy و سپس از حساب مدیر وارد سایت شو و تست کن.
+### قابلیت‌های فعلی در سورس
+- نمایش شاخص‌های تعداد محصول قیمت‌دار، برند قیمت‌دار، تعداد رکورد قیمت و میانگین قیمت برای فهرست انتخاب‌شده.
+- فیلتر برند، سایز، فناوری و جست‌وجوی مدل؛ پاک‌کردن فیلترها.
+- نمایش و ویرایش قیمت شرکت و قیمت بازار در ماتریس محصولات.
+- مقایسه یک مدل مبنا با مدل‌های دیگر هم‌سایز از برندهای مختلف.
+- نمودار میانگین قیمت برندها، ترکیب فناوری، تعداد مدل هر برند، سایز و توزیع قیمت.
+- نمایش آخرین تغییرات ثبت‌شده و تاریخچه مقایسه دو فایل واردشده.
+- افزودن برند و محصول.
+- ورود فایل Excel از داخل داشبورد و ثبت تاریخ منبع فایل.
+- همگام‌سازی تغییرات قیمت/محصول/برند برای کاربران آنلاین از طریق Supabase Realtime.
 
-## داشبورد هوشمندی قیمت تلویزیون
+### منطق داده و واحدها
+- واحد نمایش قیمت در رابط فعلی «ریال» است؛ داده ورودی باید واقعاً ریالی باشد. تبدیل خودکار ریال/تومان انجام نمی‌شود.
+- مقدار خالی قیمت باید خالی باقی بماند و نباید به صفر یا اختلاف صفر تبدیل شود.
+- اندازه‌های 48/50 در منطق فعلی به 50 اینچ نرمال می‌شوند.
+- مقایسه مدل‌به‌مدل فعلی بر مبنای سایز انجام می‌شود و فناوری پنل را به‌عنوان شرط هم‌رده بودن محدود نمی‌کند.
+- مقایسه اختلاف در ماتریس اصلی از قیمت مرجع اسنوا با همان سایز و فناوری استفاده می‌کند؛ در صورت نبود قیمت مرجع، اختلاف نمایش داده نمی‌شود.
+- تاریخچه هفتگی به وجود حداقل دو فایل واردشده نیاز دارد. اولین فایل فقط خط مبنا ایجاد می‌کند.
+- تاریخ منبع فایل هنگام ورود باید توسط کاربر درست انتخاب شود.
 
-- مسیر داشبورد: `price-intelligence.html`
-- فایل مهاجرت دیتابیس: `supabase-price-intelligence-migration.sql`
-- ورود فقط با حساب احرازشده Supabase امکان‌پذیر است؛ تمام کاربران واردشده امکان مشاهده و ویرایش قیمت، افزودن برند و افزودن محصول را دارند.
-- همگام‌سازی زنده از طریق Supabase Realtime و ثبت تاریخچه تغییر قیمت در دیتابیس انجام می‌شود.
-- برای راه‌اندازی اولیه، فایل `supabase-price-intelligence-migration.sql` را یک‌بار در Supabase SQL Editor اجرا کنید؛ سپس وارد داشبورد شوید و فایل اکسل قیمت را از گزینه «ورود اکسل» وارد کنید.
-- واحد قیمت عمداً از روی اعداد فایل حدس زده نشده و همان مقدار خام فایل نمایش داده می‌شود.
-- در محاسبه اختلاف، قیمت هر رقیب فقط با قیمت اسنوا در همان سایز، فناوری پنل و فهرست قیمت مقایسه می‌شود؛ در نبود قیمت مرجع اسنوا، اختلاف «—» است.
+### محدودیت‌ها و موارد نیازمند بازبینی
+- Parser اکسل فعلی به شیت `Price Panel`، بازه‌های ردیف و چیدمان ستون‌های مشخص و فهرست نام برندهای تعریف‌شده در کد وابسته است؛ برای قالب‌های جدید یا تغییر ساختار فایل باید Parser اصلاح شود.
+- ورود فایل در مرورگر انجام می‌شود؛ پیش‌نمایش/اعتبارسنجی کامل قبل از ثبت، گزارش خطا در سطح ردیف و امکان Rollback کامل هنوز در این نسخه مستند/تأیید نشده است.
+- نمودارها توصیفی‌اند؛ هنوز تحلیل روند چنددوره‌ای، شاخص‌های پوشش داده، تعدیل اثر ترکیب سایز/فناوری و تحلیل آماری قیمت به‌عنوان قابلیت کامل پیاده‌سازی نشده‌اند.
+- Snapshotها در جداول جداگانه ذخیره می‌شوند، اما سیاست فعلی SQL به کاربران احرازشده دسترسی گسترده می‌دهد؛ بنابراین «غیرقابل‌تغییر بودن» Snapshot از نظر امنیت دیتابیس تضمین نشده و باید پیش از اتکای مدیریتی به آن، سیاست‌های دسترسی محدودتر شوند.
+- سازگاری و صحت ورود باید با فایل واقعی و کنترل تعداد مدل‌ها/قیمت‌ها بررسی شود؛ وجود کد Parser به‌تنهایی به‌معنای تأیید Import واقعی نیست.
+
+## 7) دسترسی‌ها و نقش‌ها
+
+نقش‌های اصلی پروفایل شامل `learner`، `instructor` و `admin` هستند. کنترل نمایش بخش‌ها در UI انجام می‌شود، اما سیاست نهایی دسترسی باید در Supabase RLS و Edge Function اعمال شود.
+
+در پنل مدیریت کاربران، کد فعلی شامل دعوت کاربر، تغییر نقش، حذف کاربر و بازنشانی رمز توسط مدیر است. کاربر واردشده نیز از بخش پروفایل می‌تواند رمز خودش را تغییر دهد. عملیات حذف دائمی و بازنشانی رمز باید با حساب آزمایشی و تأیید دسترسی قبل از استفاده سازمانی تست شود.
+
+## 8) چک‌لیست پیش از انتشار سازمانی
+
+- [ ] اجرای build موفق و بررسی خروجی GitHub Actions
+- [ ] تست ورود، خروج، دعوت، بازیابی و تغییر رمز با حساب آزمایشی
+- [ ] تست دسترسی learner / instructor / admin و RLS واقعی
+- [ ] بررسی تنظیمات SMTP و تحویل ایمیل دعوت
+- [ ] بررسی محدودیت فایل، نوع فایل و سطح دسترسی Storage
+- [ ] تست Import با نسخه واقعی فایل قیمت و تطبیق تعداد رکوردها با Excel
+- [ ] تست دو Snapshot متوالی و تطبیق تغییر قیمت‌ها با محاسبه دستی
+- [ ] تست Realtime با دو نشست کاربری مستقل
+- [ ] بررسی رفتار موبایل، تبلت، دسکتاپ و صفحه‌خوان/کیبورد
+- [ ] تعریف Backup، نگهداری داده، ثبت رخداد و فرآیند بازیابی
+
+## 9) اصول توسعه
+
+1. عدد، KPI، قیمت یا نتیجه تحلیلی بدون منبع و تعریف روشن تولید نشود.
+2. مقدار ناموجود با صفر جایگزین نشود.
+3. تغییرات دیتابیس باید Migration مجزا و قابل بازبینی داشته باشند.
+4. تغییرات UI نباید منطق محاسباتی یا مجوزهای امنیتی را ناخواسته تغییر دهند.
+5. هر قابلیت جدید با داده واقعی یا سناریوی تست قابل تکرار اعتبارسنجی شود.
+6. قبل از انتشار، نسخه ریشه‌ای و نسخه `migration/public` داشبورد قیمت از نظر همگامی بررسی شوند.
