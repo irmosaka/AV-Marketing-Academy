@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from supabase import create_client
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +23,9 @@ MODE = os.getenv("COLLECT_MODE", "both")
 HEADERS = {"User-Agent": "AV-Market-Intelligence/1.0 (+scheduled market research)", "Accept": "application/json"}
 S = requests.Session()
 S.headers.update(HEADERS)
+retry = Retry(total=4, connect=3, read=3, status=4, backoff_factor=1.5, status_forcelist=(429, 500, 502, 503, 504), allowed_methods=frozenset(["GET"]))
+adapter = HTTPAdapter(max_retries=retry, pool_connections=8, pool_maxsize=8)
+S.mount("https://", adapter)
 SB = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
 BATCH = str(uuid.uuid4())
 
@@ -267,7 +272,7 @@ def main():
     run_id = str(uuid.uuid4())
     start = now_iso()
     selected = MODE if MODE in {"both", "digikala", "torob", "catalog"} else "both"
-    SB.table("market_ingestion_runs").insert({"id": run_id, "source": "catalog_import" if selected == "catalog" else "digikala" if selected == "digikala" else "torob" if selected == "torob" else "digikala", "status": "running", "started_at": start, "details": {"mode": selected, "batch_id": BATCH}}).execute()
+    SB.table("market_ingestion_runs").insert({"id": run_id, "source": "catalog_import" if selected == "catalog" else selected, "status": "running", "started_at": start, "details": {"mode": selected, "batch_id": BATCH}}).execute()
     try:
         imported = import_catalog()
         rows = SB.table("market_products").select("id,name,brand,model,category,digikala_url,digikala_product_id,torob_url,active").eq("active", True).in_("category", ["tv", "audio", "monitor", "digital"]).execute().data or []
