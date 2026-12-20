@@ -34,6 +34,12 @@ jobs:
         run: npm install
       - name: Build React migration
         run: npm run build
+      - name: Set up Python for ingestion syntax check
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Check market collector syntax
+        run: python -m py_compile scripts/market_intelligence/collector.py
       - name: Upload isolated preview artifact
         uses: actions/upload-artifact@v7
         with:
