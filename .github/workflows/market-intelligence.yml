@@ -37,5 +37,6 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           TOROB_API_BASE: ${{ secrets.TOROB_API_BASE }}
+          MARKET_HTTP_PROXY: ${{ secrets.MARKET_HTTP_PROXY }}
           COLLECT_MODE: ${{ github.event.inputs.collect || 'both' }}
         run: python scripts/market_intelligence/collector.py
