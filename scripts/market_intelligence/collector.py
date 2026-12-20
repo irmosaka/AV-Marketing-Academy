@@ -108,6 +108,48 @@ def import_catalog() -> int:
                         "observed_at": p["lastPriceUpdate"], "batch_id": BATCH,
                         "raw_payload": {"legacy_id": p.get("id"), "note": "Imported catalog snapshot; not a live observation"}
                     }).execute()
+    # Bring the existing TV company/market price panel into the shared catalog.
+    # Exact model + brand matching only; no speculative fuzzy product linking.
+    try:
+        legacy = SB.table("price_products").select("id,model,size,technology,price_brands(name),price_entries(list_type,amount,updated_at)").execute().data or []
+        current = SB.table("market_products").select("id,brand,model,category").eq("category", "tv").execute().data or []
+        index = {(norm(x.get("brand")), norm(x.get("model"))): x for x in current if x.get("brand") and x.get("model")}
+        for item in legacy:
+            brand_obj = item.get("price_brands") or {}
+            brand = brand_obj.get("name") if isinstance(brand_obj, dict) else None
+            model = item.get("model")
+            key = (norm(brand), norm(model))
+            product = index.get(key)
+            if not product:
+                result = SB.table("market_products").upsert({
+                    "source_key": "price-products:" + str(item["id"]),
+                    "name": (str(brand or "") + " " + str(model or "")).strip(),
+                    "brand": brand, "model": model, "category": "tv",
+                    "product_type": item.get("technology"), "technology": item.get("technology"),
+                    "metadata": {"catalog_source": "existing_price_panel", "legacy_product_id": item["id"]}
+                }, on_conflict="source_key").execute()
+                product = (result.data or [None])[0]
+                if product:
+                    index[key] = product
+            if not product:
+                continue
+            for entry in item.get("price_entries") or []:
+                raw_amount = entry.get("amount")
+                amount_rial = rial(raw_amount, "IRR")
+                if not amount_rial:
+                    continue
+                source = "company" if entry.get("list_type") == "company" else "manual"
+                observed = entry.get("updated_at") or now_iso()
+                exists = SB.table("market_price_observations").select("id").eq("product_id", product["id"]).eq("source", source).eq("observed_at", observed).limit(1).execute().data
+                if not exists:
+                    SB.table("market_price_observations").insert({
+                        "product_id": product["id"], "source": source,
+                        "amount_raw": raw_amount, "currency": "IRR", "amount_rial": amount_rial,
+                        "availability": "unknown", "observed_at": observed, "batch_id": BATCH,
+                        "raw_payload": {"legacy_price_product_id": item["id"], "list_type": entry.get("list_type")}
+                    }).execute()
+    except Exception as e:
+        print(f"[catalog] existing TV price panel import skipped: {e}", file=sys.stderr)
     return count
 
 
@@ -137,7 +179,7 @@ def collect_digikala(products: list[dict]) -> tuple[int, int]:
             variant = product.get("default_variant") or {}
             price_obj = variant.get("price") or {}
             # Digikala public product API reports monetary values in Rial.
-            amount = price_obj.get("selling_price") or price_obj.get("rrp_price") or product.get("price")
+            amount = price_obj.get("selling_price")
             amount_rial = rial(amount, "IRR")
             if amount_rial:
                 SB.table("market_price_observations").insert({
