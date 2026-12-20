@@ -9,7 +9,7 @@ on:
       - "migration/**"
       - ".github/workflows/react-migration-build.yml"
   push:
-    branches: ["feature/react-glisse-migration"]
+    branches: ["feature/react-glisse-migration", "feature/market-intelligence-integration"]
     paths:
       - "package.json"
       - "vite.config.js"
