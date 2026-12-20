@@ -118,7 +118,7 @@ def model_from_title(title: str) -> str | None:
 
 
 def digikala_product(product_id: str) -> dict:
-    url = f"https://api.digikala.com/v1/product/{product_id}/"
+    url = f"https://api.digikala.com/product/v1/products/{product_id}/"
     r = S.get(url, timeout=30)
     r.raise_for_status()
     return r.json()
