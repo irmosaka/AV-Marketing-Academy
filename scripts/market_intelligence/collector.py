@@ -10,14 +10,12 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 import requests
 from supabase import create_client
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG_URL = "https://raw.githubusercontent.com/irmosaka/apple-to-apple/main/data/products.json"
-DIGIKALA_MCP_URL = os.getenv("DIGIKALA_MCP_URL", "").strip()
 TOROB_API_BASE = os.getenv("TOROB_API_BASE", "https://api.torob.com").rstrip("/")
 MODE = os.getenv("COLLECT_MODE", "both")
 HEADERS = {"User-Agent": "AV-Market-Intelligence/1.0 (+scheduled market research)", "Accept": "application/json"}
@@ -87,7 +85,7 @@ def import_catalog() -> int:
             "model": model_from_title(name),
             "category": category,
             "product_type": p.get("category"),
-            "own_brand": str(p.get("type") or "").lower() == "own" or str(p.get("brand") or "").lower() in ("اسنوا", "دوو", "snowa", "daewoo"),
+            "own_brand": str(p.get("brand") or "").strip().lower() in ("اسنوا", "دوو", "snowa", "daewoo"),
             "image_url": p.get("image"),
             "digikala_url": p.get("digikalaUrl"),
             "digikala_product_id": dkp_id(p.get("digikalaUrl")),
@@ -100,14 +98,16 @@ def import_catalog() -> int:
             count += 1
             old_price = p.get("price")
             amount = rial(old_price, "IRT")
-            if amount:
-                SB.table("market_price_observations").insert({
-                    "product_id": row["id"], "source": "legacy_catalog",
-                    "amount_raw": old_price, "currency": "IRT", "amount_rial": amount,
-                    "availability": "unknown", "source_url": p.get("digikalaUrl"),
-                    "observed_at": p.get("lastPriceUpdate") or now_iso(), "batch_id": BATCH,
-                    "raw_payload": {"legacy_id": p.get("id"), "note": "Imported catalog snapshot; not a live observation"}
-                }).execute()
+            if amount and p.get("lastPriceUpdate"):
+                existing = SB.table("market_price_observations").select("id").eq("product_id", row["id"]).eq("source", "legacy_catalog").eq("observed_at", p["lastPriceUpdate"]).limit(1).execute().data
+                if not existing:
+                    SB.table("market_price_observations").insert({
+                        "product_id": row["id"], "source": "legacy_catalog",
+                        "amount_raw": old_price, "currency": "IRT", "amount_rial": amount,
+                        "availability": "unknown", "source_url": p.get("digikalaUrl"),
+                        "observed_at": p["lastPriceUpdate"], "batch_id": BATCH,
+                        "raw_payload": {"legacy_id": p.get("id"), "note": "Imported catalog snapshot; not a live observation"}
+                    }).execute()
     return count
 
 
@@ -117,66 +117,49 @@ def model_from_title(title: str) -> str | None:
     return matches[-1] if matches else None
 
 
-def mcp_call(tool: str, args: dict) -> dict:
-    if not DIGIKALA_MCP_URL:
-        raise RuntimeError("DIGIKALA_MCP_URL secret is not configured")
-    payload = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}}
-    r = S.post(DIGIKALA_MCP_URL, json=payload, headers={"Accept": "application/json, text/event-stream"}, timeout=60)
-    if r.status_code == 429:
-        raise RuntimeError("Digikala MCP rate limited (429)")
+def digikala_product(product_id: str) -> dict:
+    url = f"https://api.digikala.com/v1/product/{product_id}/"
+    r = S.get(url, timeout=30)
     r.raise_for_status()
-    body = None
-    for line in r.text.splitlines():
-        if line.startswith("data: "):
-            try: body = json.loads(line[6:])
-            except json.JSONDecodeError: pass
-    if body is None:
-        body = r.json()
-    if body.get("error"):
-        raise RuntimeError(str(body["error"]))
-    result = body.get("result") or {}
-    if result.get("isError"):
-        raise RuntimeError((result.get("content") or [{}])[0].get("text", "MCP error"))
-    txt = (result.get("content") or [{}])[0].get("text")
-    if not txt:
-        raise RuntimeError("Empty Digikala MCP response")
-    return json.loads(txt)
+    return r.json()
 
 
 def collect_digikala(products: list[dict]) -> tuple[int, int]:
     inserted = failed = 0
     for p in products:
-        url = p.get("digikala_url")
-        pid = p.get("digikala_product_id") or dkp_id(url)
+        pid = p.get("digikala_product_id") or dkp_id(p.get("digikala_url"))
         if not pid:
             continue
         try:
-            chart = mcp_call("product_price_chart", {"id": int(pid)})
-            amount = chart.get("current_price_toman") if isinstance(chart, dict) else None
-            if not amount:
-                details = mcp_call("product_details", {"id": int(pid), "include_specs": False, "include_comments": 0})
-                amount = details.get("price_toman") or details.get("price")
-            amount_rial = rial(amount, "IRT")
+            payload = digikala_product(str(pid))
+            data = payload.get("data") or {}
+            product = data.get("product") or data
+            variant = product.get("default_variant") or {}
+            price_obj = variant.get("price") or {}
+            # Digikala public product API reports monetary values in Rial.
+            amount = price_obj.get("selling_price") or price_obj.get("rrp_price") or product.get("price")
+            amount_rial = rial(amount, "IRR")
             if amount_rial:
                 SB.table("market_price_observations").insert({
                     "product_id": p["id"], "source": "digikala", "amount_raw": amount,
-                    "currency": "IRT", "amount_rial": amount_rial, "availability": "available",
-                    "source_url": url, "observed_at": now_iso(), "batch_id": BATCH,
-                    "raw_payload": {"product_id": pid, "price_chart": chart}
+                    "currency": "IRR", "amount_rial": amount_rial, "availability": "available",
+                    "source_url": p.get("digikala_url"), "observed_at": now_iso(), "batch_id": BATCH,
+                    "raw_payload": {"product_id": pid, "variant_id": variant.get("id"), "price": price_obj}
                 }).execute()
                 inserted += 1
             else:
                 failed += 1
-            time.sleep(3)
+                print(f"[digikala] no valid price in product payload for {pid}", file=sys.stderr)
+            time.sleep(2.5)
         except Exception as e:
             failed += 1
             print(f"[digikala] {p.get('name')}: {e}", file=sys.stderr)
-            time.sleep(8)
+            time.sleep(6)
     return inserted, failed
 
 
 def torob_search(query: str) -> dict:
-    r = S.get(f"{TOROB_API_BASE}/v4/base-product/search/", params={"q": query, "page": 0}, timeout=25)
+    r = S.get(f"{TOROB_API_BASE}/v4/base-product/search/", params={"q": query, "page": 0, "size": 24, "sort": "popularity"}, timeout=25)
     r.raise_for_status()
     return r.json()
 
@@ -188,43 +171,49 @@ def collect_torob(products: list[dict]) -> tuple[int, int]:
         try:
             data = torob_search(query[:180])
             results = data.get("results") or []
-            target = norm(p.get("model") or p.get("name"))
+            model = norm(p.get("model"))
+            title_norm = norm(p.get("name"))
             candidates = []
             for item in results:
-                title = item.get("title") or item.get("name") or ""
-                score = 1.0 if target and target in norm(title) else 0.0
-                model = p.get("model")
-                if model and norm(model) in norm(title): score = max(score, 0.98)
-                if score >= 0.98 and item.get("prk") and item.get("search_id"):
-                    candidates.append((score, item))
+                title = item.get("name") or item.get("title") or ""
+                title_key = norm(title)
+                # Require exact model code, or a near-exact title if no reliable model code exists.
+                if model and model in title_key:
+                    confidence = 0.99
+                elif not model and title_key and (title_key in title_norm or title_norm in title_key):
+                    confidence = 0.98
+                else:
+                    continue
+                raw_price = item.get("price") or item.get("price_toman")
+                price_rial = rial(raw_price, "IRT")
+                if price_rial:
+                    candidates.append((confidence, item, raw_price, price_rial))
             if not candidates:
-                # Search result is retained in run logs only; no speculative product link or price write.
                 failed += 1
-                time.sleep(2)
+                print(f"[torob] no exact model/title match: {p.get('name')}", file=sys.stderr)
+                time.sleep(2.5)
                 continue
-            item = candidates[0][1]
-            detail_url = f"{TOROB_API_BASE}/v4/base-product/details/"
-            d = S.get(detail_url, params={"prk": item["prk"], "search_id": item["search_id"]}, timeout=25)
-            d.raise_for_status()
-            detail = d.json()
-            offers = detail.get("offers") or detail.get("shops") or detail.get("products") or []
-            if isinstance(offers, dict): offers = [offers]
-            written = 0
-            for offer in offers:
-                amount = offer.get("price") or offer.get("price_text") or offer.get("price_toman") or offer.get("price_value")
-                if isinstance(amount, str): amount = re.sub(r"[^0-9]", "", amount)
-                amount_rial = rial(amount, "IRT")
-                if not amount_rial: continue
-                SB.table("market_price_observations").insert({
-                    "product_id": p["id"], "source": "torob", "seller_name": offer.get("shop_name") or offer.get("shop"),
-                    "amount_raw": amount, "currency": "IRT", "amount_rial": amount_rial,
-                    "availability": "available", "source_url": offer.get("url") or item.get("url"),
-                    "observed_at": now_iso(), "batch_id": BATCH,
-                    "raw_payload": {"search_item": item, "offer": offer}
-                }).execute()
-                inserted += 1; written += 1
-            if not written: failed += 1
-            time.sleep(3)
+            candidates.sort(key=lambda x: x[3])
+            confidence, item, raw_price, price_rial = candidates[0]
+            source_url = item.get("web_url") or item.get("url") or item.get("more_info_url")
+            external_id = str(item.get("prk") or item.get("id") or "")
+            if external_id:
+                SB.table("market_product_matches").upsert({
+                    "product_id": p["id"], "source": "torob", "external_id": external_id,
+                    "external_url": source_url, "external_title": item.get("name") or item.get("title"),
+                    "match_method": "exact_model" if model else "reviewed_suggestion",
+                    "confidence": confidence, "verified": False
+                }, on_conflict="product_id,source").execute()
+            SB.table("market_price_observations").insert({
+                "product_id": p["id"], "source": "torob",
+                "seller_name": item.get("shop_text") or item.get("shop_name"),
+                "amount_raw": raw_price, "currency": "IRT", "amount_rial": price_rial,
+                "availability": "available", "source_url": source_url,
+                "observed_at": now_iso(), "batch_id": BATCH,
+                "raw_payload": {"search_result": item, "match_confidence": confidence}
+            }).execute()
+            inserted += 1
+            time.sleep(2.5)
         except Exception as e:
             failed += 1
             print(f"[torob] {p.get('name')}: {e}", file=sys.stderr)
