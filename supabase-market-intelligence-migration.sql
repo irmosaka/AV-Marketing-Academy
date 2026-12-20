@@ -114,7 +114,7 @@ create policy market_runs_authenticated_read on public.market_ingestion_runs for
 
 -- Ingestion writes use the Supabase service role from a server-side GitHub Actions runner.
 -- No service-role key is ever shipped to the browser.
-create or replace view public.market_latest_prices as
+create or replace view public.market_latest_prices with (security_invoker = true) as
 select distinct on (o.product_id, o.source, coalesce(o.seller_name,'')) 
   o.id, o.product_id, o.source, o.seller_name, o.amount_raw, o.currency,
   o.amount_rial, o.availability, o.source_url, o.observed_at, o.batch_id
