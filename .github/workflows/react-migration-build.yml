@@ -40,6 +40,11 @@ jobs:
           python-version: "3.12"
       - name: Check market collector syntax
         run: python -m py_compile scripts/market_intelligence/collector.py
+      - name: Check embedded dashboard JavaScript syntax
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; for (const file of ["migration/public/market-intelligence.html", "migration/public/apple-comparison.html"]) { const html = fs.readFileSync(file, "utf8"); const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)]; if (!scripts.length) throw new Error("No inline script found in " + file); fs.writeFileSync("/tmp/" + file.split("/").pop() + ".js", scripts.at(-1)[1]); }'
+          node --check /tmp/market-intelligence.html.js
+          node --check /tmp/apple-comparison.html.js
       - name: Upload isolated preview artifact
         uses: actions/upload-artifact@v7
         with:
