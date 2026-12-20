@@ -7,13 +7,17 @@ on:
       - "package.json"
       - "vite.config.js"
       - "migration/**"
+      - "scripts/market_intelligence/**"
+      - "supabase-market-intelligence-migration.sql"
       - ".github/workflows/react-migration-build.yml"
   push:
-    branches: ["feature/react-glisse-migration"]
+    branches: ["feature/react-glisse-migration", "feature/market-intelligence-integration"]
     paths:
       - "package.json"
       - "vite.config.js"
       - "migration/**"
+      - "scripts/market_intelligence/**"
+      - "supabase-market-intelligence-migration.sql"
       - ".github/workflows/react-migration-build.yml"
 
 permissions:
@@ -34,6 +38,17 @@ jobs:
         run: npm install
       - name: Build React migration
         run: npm run build
+      - name: Set up Python for ingestion syntax check
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Check market collector syntax
+        run: python -m py_compile scripts/market_intelligence/collector.py
+      - name: Check embedded dashboard JavaScript syntax
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; for (const file of ["migration/public/market-intelligence.html", "migration/public/apple-comparison.html"]) { const html = fs.readFileSync(file, "utf8"); const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]; if (!scripts.length) throw new Error("No inline script found in " + file); fs.writeFileSync("/tmp/" + file.split("/").pop() + ".js", scripts.at(-1)[1]); }'
+          node --check /tmp/market-intelligence.html.js
+          node --check /tmp/apple-comparison.html.js
       - name: Upload isolated preview artifact
         uses: actions/upload-artifact@v7
         with:
