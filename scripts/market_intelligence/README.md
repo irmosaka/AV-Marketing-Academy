@@ -7,7 +7,7 @@ Configure these repository Actions secrets before enabling scheduled runs:
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
-- Optional: `TOROB_API_BASE` (defaults to Torob's public search API base)
+- Optional: `TOROB_API_BASE` (defaults to Torob's public search API base)\n- Optional: `MARKET_HTTP_PROXY` (approved HTTP(S) proxy URL if either marketplace blocks GitHub-hosted runner traffic)
 
 The service-role key is used only in the GitHub Actions runner. Never put it in React, HTML, Vite variables, or committed files.
 
