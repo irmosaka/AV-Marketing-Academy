@@ -155,7 +155,7 @@ def import_catalog() -> int:
 
 def model_from_title(title: str) -> str | None:
     # Preserve model-code candidates, but do not use fuzzy text as an automatic marketplace match.
-    matches = re.findall(r"(?<!\w)[A-Z]{1,5}[-/]?[A-Z0-9]{2,12}(?!\w)", title.upper())
+    matches = re.findall(r"(?<![A-Z0-9])(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*[0-9])[A-Z0-9]+(?:-[A-Z0-9]+)?(?![A-Z0-9])", title.upper())
     return matches[-1] if matches else None
 
 
