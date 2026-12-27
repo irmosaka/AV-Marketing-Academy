@@ -171,6 +171,7 @@ def digikala_product(product_id: str) -> dict:
     # Try the documented v2 product-detail route first; retain the older web route as fallback.
     urls = [
         f"https://api.digikala.com/v2/product/{product_id}/",
+        f"https://api.digikala.com/v1/product/{product_id}/",
         f"https://api.digikala.com/product/v1/products/{product_id}/",
     ]
     errors = []
