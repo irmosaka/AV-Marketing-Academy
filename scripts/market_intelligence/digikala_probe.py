@@ -65,12 +65,13 @@ def main() -> int:
         seller = variant.get("seller")
         rating = product.get("rating") or product.get("rating_data")
         specs = count_specs(product)
+        has_price = isinstance(price, dict) and bool(price.get("selling_price") or price.get("selling_price_rial"))
         print(f"[digikala-probe] HTTP {status}; endpoint={endpoint}")
         print(f"[digikala-probe] title={'yes' if title else 'no'}; "
-              f"price={'yes' if isinstance(price, dict) and (price.get('selling_price') or price.get('selling_price_rial')) else 'no'}; "
+              f"price={'yes' if has_price else 'no'}; "
               f"spec_attributes={specs}; variants={len(variants) if isinstance(variants, list) else 0}; "
               f"seller={'yes' if seller else 'no'}; rating={'yes' if rating else 'no'}")
-        if title or specs or isinstance(price, dict):
+        if title or specs or has_price:
             return 0
         errors.append(f"{endpoint} -> JSON returned without expected product fields")
 
