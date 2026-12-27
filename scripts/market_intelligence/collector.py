@@ -10,6 +10,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin, urlparse
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -177,11 +178,27 @@ def digikala_product(product_id: str) -> dict:
     errors = []
     for url in urls:
         try:
-            r = S.get(url, timeout=30)
+            r = S.get(url, timeout=30, allow_redirects=False)
+            if r.status_code in (301, 302, 303, 307, 308):
+                location = r.headers.get("Location")
+                if not location:
+                    errors.append(f"{url}: HTTP {r.status_code} without Location")
+                    continue
+                redirected = urljoin(url, location)
+                if urlparse(redirected).netloc != "api.digikala.com":
+                    errors.append(f"{url}: refused external redirect to {redirected}")
+                    continue
+                if redirected.rstrip("/") == url.rstrip("/"):
+                    errors.append(f"{url}: HTTP {r.status_code} self-redirect")
+                    continue
+                r = S.get(redirected, timeout=30, allow_redirects=False)
+                if r.status_code in (301, 302, 303, 307, 308):
+                    errors.append(f"{url}: repeated HTTP {r.status_code} redirect")
+                    continue
             r.raise_for_status()
             payload = r.json()
             if isinstance(payload, dict) and payload.get("data"):
-                payload["_av_endpoint"] = url
+                payload["_av_endpoint"] = r.url
                 return payload
             errors.append(f"{url}: empty/unexpected JSON payload")
         except Exception as exc:
