@@ -16,6 +16,10 @@ The service-role key is used only in the GitHub Actions runner. Never put it in 
 2. Add the Actions secrets above.
 3. Run the workflow manually once. It imports the Apple-to-Apple catalog, then collects prices for products with known source URLs/IDs.
 
+## Digikala endpoint smoke test
+
+The React build workflow runs `digikala_probe.py` against a known AV catalog product (Snowa 55SA710 / dkp-21478361). It checks whether the public detail endpoint returns recognizable product data and reports title, price, specification, variant, seller and rating field availability. This check is deliberately non-blocking because Digikala may rate-limit or geo-block GitHub-hosted runners; a passing HTTP smoke test is not proof that every product is accessible.
+
 ## Data rules
 - Canonical storage is Rial. Source values in Toman are multiplied by 10 exactly once at ingestion.
 - Every observation is append-only; do not overwrite historical prices.
