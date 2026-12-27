@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 PRODUCT_ID = "21478361"
 ENDPOINTS = (
     f"https://api.digikala.com/v2/product/{PRODUCT_ID}/",
+    f"https://api.digikala.com/v1/product/{PRODUCT_ID}/",
     f"https://api.digikala.com/product/v1/products/{PRODUCT_ID}/",
 )
 
