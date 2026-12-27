@@ -49,8 +49,9 @@ def main() -> int:
                 status = response.status
                 payload = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
-            errors.append(f"{endpoint} -> HTTP {exc.code}")
-            print(f"[digikala-probe] {endpoint}: HTTP {exc.code}")
+            location = exc.headers.get("Location") if exc.headers else None
+            errors.append(f"{endpoint} -> HTTP {exc.code}" + (f" redirect={location}" if location else ""))
+            print(f"[digikala-probe] {endpoint}: HTTP {exc.code}" + (f" redirect={location}" if location else ""))
             continue
         except (URLError, TimeoutError, json.JSONDecodeError) as exc:
             errors.append(f"{endpoint} -> {type(exc).__name__}: {exc}")
