@@ -118,6 +118,7 @@ async function openProductTrend(productId){
 async function renderProductTrend(productId){
  const product=products.find(p=>p.id===productId),baseline=trendBatches.find(b=>b.id===$("trendBaseline").value);if(!product||!baseline)return;
  $("trendSummary").innerHTML='<span class="trend-kpi">در حال محاسبه روند…</span>';
+ if(trendChart){trendChart.destroy();trendChart=null;}
  const [snap,hist,current]=await Promise.all([
   sb.from("price_import_entries").select("batch_id,list_type,amount").eq("product_id",productId).not("amount","is",null),
   sb.from("price_change_history").select("list_type,new_amount,changed_at").eq("product_id",productId).gte("changed_at",baseline.source_date+"T00:00:00").order("changed_at",{ascending:true}),
@@ -128,7 +129,7 @@ async function renderProductTrend(productId){
  const batchMap=new Map(trendBatches.map(b=>[b.id,b])),points={company:[],market:[]};
  (snap.data||[]).forEach(x=>{const b=batchMap.get(x.batch_id),time=b?new Date(b.uploaded_at||b.source_date+"T12:00:00Z").getTime():0;if(!b||time<baselineTime||x.amount==null)return;points[x.list_type]?.push({time,label:isoToJalali(b.source_date)+" · "+(b.file_name||"فایل"),value:Number(x.amount)});});
  (hist.data||[]).forEach(x=>{if(x.new_amount!=null&&new Date(x.changed_at).getTime()>=baselineTime)points[x.list_type]?.push({time:new Date(x.changed_at).getTime(),label:new Date(x.changed_at).toLocaleDateString("fa-IR"),value:Number(x.new_amount)});});
- (current.data||[]).forEach(x=>{if(x.amount==null)return;const arr=points[x.list_type]||[];arr.sort((a,b)=>a.time-b.time);const last=arr[arr.length-1];if(!last||Number(last.value)!==Number(x.amount))arr.push({time:new Date(x.updated_at||Date.now()).getTime(),label:"آخرین قیمت ثبت‌شده",value:Number(x.amount)});});
+ (current.data||[]).forEach(x=>{if(x.amount==null)return;const arr=points[x.list_type]||[],time=new Date(x.updated_at||0).getTime();arr.sort((a,b)=>a.time-b.time);const last=arr[arr.length-1];if(time>=baselineTime&&(!last||time>last.time+60000))arr.push({time,label:"آخرین قیمت ثبت‌شده",value:Number(x.amount)});});
  ["company","market"].forEach(k=>points[k].sort((a,b)=>a.time-b.time));
  const company=points.company,market=points.market,all=[...company,...market].sort((a,b)=>a.time-b.time);
  if(!all.length){$("trendSummary").innerHTML='<span class="trend-kpi">برای این محصول از فایل مبنا به بعد داده تاریخی ثبت نشده است.</span>';$("trendNote").textContent="برای مشاهده روند، فایل‌های قیمتی متوالی یا تغییرات قیمت این محصول باید ثبت شده باشند.";if(trendChart){trendChart.destroy();trendChart=null;}return;}
