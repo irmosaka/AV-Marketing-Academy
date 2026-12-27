@@ -218,7 +218,11 @@ def digikala_features(product: dict, variant: dict, price_obj: dict) -> dict:
         rate = rating.get("rate") or rating.get("average_rate") or rating.get("rating")
         count = rating.get("count") or rating.get("rating_count") or rating.get("count_of_ratings")
         if rate is not None:
-            features["امتیاز دیجی‌کالا"] = str(rate) + (" از ۵" if float(rate) <= 5 else "")
+            try:
+                rate_num = float(rate)
+                features["امتیاز دیجی‌کالا"] = str(rate) + (" از ۵" if rate_num <= 5 else "")
+            except (TypeError, ValueError):
+                features["امتیاز دیجی‌کالا"] = str(rate)
         if count is not None:
             features["تعداد امتیازها"] = str(count)
 
