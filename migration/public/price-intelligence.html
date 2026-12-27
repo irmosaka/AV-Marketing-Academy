@@ -124,9 +124,10 @@ async function renderProductTrend(productId){
   sb.from("price_entries").select("list_type,amount,updated_at").eq("product_id",productId)
  ]);
  const err=snap.error||hist.error||current.error;if(err){$("trendSummary").textContent="خطا در دریافت تاریخچه: "+err.message;return;}
+ const baselineTime=new Date(baseline.uploaded_at||baseline.source_date+"T00:00:00Z").getTime();
  const batchMap=new Map(trendBatches.map(b=>[b.id,b])),points={company:[],market:[]};
- (snap.data||[]).forEach(x=>{const b=batchMap.get(x.batch_id);if(!b||b.source_date<baseline.source_date||x.amount==null)return;points[x.list_type]?.push({time:new Date((b.uploaded_at||b.source_date+"T12:00:00Z")).getTime(),label:isoToJalali(b.source_date)+" · "+(b.file_name||"فایل"),value:Number(x.amount)});});
- (hist.data||[]).forEach(x=>{if(x.new_amount!=null)points[x.list_type]?.push({time:new Date(x.changed_at).getTime(),label:new Date(x.changed_at).toLocaleDateString("fa-IR"),value:Number(x.new_amount)});});
+ (snap.data||[]).forEach(x=>{const b=batchMap.get(x.batch_id),time=b?new Date(b.uploaded_at||b.source_date+"T12:00:00Z").getTime():0;if(!b||time<baselineTime||x.amount==null)return;points[x.list_type]?.push({time,label:isoToJalali(b.source_date)+" · "+(b.file_name||"فایل"),value:Number(x.amount)});});
+ (hist.data||[]).forEach(x=>{if(x.new_amount!=null&&new Date(x.changed_at).getTime()>=baselineTime)points[x.list_type]?.push({time:new Date(x.changed_at).getTime(),label:new Date(x.changed_at).toLocaleDateString("fa-IR"),value:Number(x.new_amount)});});
  (current.data||[]).forEach(x=>{if(x.amount==null)return;const arr=points[x.list_type]||[];arr.sort((a,b)=>a.time-b.time);const last=arr[arr.length-1];if(!last||Number(last.value)!==Number(x.amount))arr.push({time:new Date(x.updated_at||Date.now()).getTime(),label:"آخرین قیمت ثبت‌شده",value:Number(x.amount)});});
  ["company","market"].forEach(k=>points[k].sort((a,b)=>a.time-b.time));
  const company=points.company,market=points.market,all=[...company,...market].sort((a,b)=>a.time-b.time);
@@ -135,6 +136,8 @@ async function renderProductTrend(productId){
  $("trendSummary").innerHTML='<span class="trend-kpi">فایل مبنا: '+isoToJalali(baseline.source_date)+'</span><span class="trend-kpi">نقاط قیمت شرکت: '+fmt(company.length)+'</span><span class="trend-kpi">نقاط قیمت بازار: '+fmt(market.length)+'</span><span class="trend-kpi">آخرین داده: '+new Date(last.time).toLocaleDateString("fa-IR")+'</span><span class="trend-kpi">تغییر شرکت: '+fmtPct(change(company))+'</span><span class="trend-kpi">تغییر بازار: '+fmtPct(change(market))+'</span>';
  $("trendRangeMeta").textContent="از "+isoToJalali(baseline.source_date)+" تا آخرین ثبت موجود";
  const times=[...new Set(all.map(x=>x.time))].sort((a,b)=>a-b),labels=times.map(t=>all.find(x=>x.time===t)?.label||new Date(t).toLocaleDateString("fa-IR"));
+ const todayLabel=isoToJalali(new Date().toISOString().slice(0,10));
+ if(labels[labels.length-1]!==todayLabel){times.push(Date.now());labels.push(todayLabel+" · امروز (بدون مشاهده تازه)");}
  const dataFor=a=>times.map((t,i)=>{const p=a.find(x=>x.time===t);return p?{x:labels[i],y:p.value}:null;});
  if(trendChart)trendChart.destroy();
  trendChart=new Chart($("productTrendChart"),{type:"line",data:{labels,datasets:[{label:"قیمت شرکت (ریال)",data:dataFor(company),borderColor:"#4c8dff",backgroundColor:"#4c8dff22",tension:.25,spanGaps:false,pointRadius:4,pointHoverRadius:7},{label:"قیمت بازار (ریال)",data:dataFor(market),borderColor:"#3dd6c6",backgroundColor:"#3dd6c622",tension:.25,spanGaps:false,pointRadius:4,pointHoverRadius:7}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"nearest",intersect:false},plugins:{legend:{labels:{color:"#d5e3f3",font:{family:"Vazirmatn"}}},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+": "+fmt(ctx.parsed.y)+" ریال"}}},scales:{x:{ticks:{color:"#9aafc8",font:{family:"Vazirmatn"},maxRotation:45},grid:{color:"#263951"}},y:{ticks:{color:"#9aafc8",font:{family:"Vazirmatn"},callback:v=>fmt(v)},grid:{color:"#263951"}}}}});
