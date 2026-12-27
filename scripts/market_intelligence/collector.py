@@ -168,10 +168,111 @@ def model_from_title(title: str) -> str | None:
 
 
 def digikala_product(product_id: str) -> dict:
-    url = f"https://api.digikala.com/product/v1/products/{product_id}/"
-    r = S.get(url, timeout=30)
-    r.raise_for_status()
-    return r.json()
+    # Try the documented v2 product-detail route first; retain the older web route as fallback.
+    urls = [
+        f"https://api.digikala.com/v2/product/{product_id}/",
+        f"https://api.digikala.com/product/v1/products/{product_id}/",
+    ]
+    errors = []
+    for url in urls:
+        try:
+            r = S.get(url, timeout=30)
+            r.raise_for_status()
+            payload = r.json()
+            if isinstance(payload, dict) and payload.get("data"):
+                payload["_av_endpoint"] = url
+                return payload
+            errors.append(f"{url}: empty/unexpected JSON payload")
+        except Exception as exc:
+            errors.append(f"{url}: {exc}")
+    raise RuntimeError(" | ".join(errors)[:1400])
+
+
+def _dk_label(value: Any) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        for key in ("title_fa", "title", "name", "value", "label", "text"):
+            if value.get(key) not in (None, ""):
+                return _dk_label(value[key])
+        return None
+    if isinstance(value, list):
+        parts = [_dk_label(x) for x in value]
+        parts = [x for x in parts if x]
+        return "، ".join(parts) if parts else None
+    text = str(value).strip()
+    return text or None
+
+
+def digikala_features(product: dict, variant: dict, price_obj: dict) -> dict:
+    features: dict[str, Any] = {}
+    for key, label in (("title_fa", "عنوان دیجی‌کالا"), ("title", "عنوان دیجی‌کالا"),
+                       ("brand", "برند دیجی‌کالا"), ("category", "دسته‌بندی دیجی‌کالا"),
+                       ("description", "توضیحات دیجی‌کالا")):
+        value = _dk_label(product.get(key))
+        if value and label not in features:
+            features[label] = value
+
+    rating = product.get("rating") or product.get("rating_data") or {}
+    if isinstance(rating, dict):
+        rate = rating.get("rate") or rating.get("average_rate") or rating.get("rating")
+        count = rating.get("count") or rating.get("rating_count") or rating.get("count_of_ratings")
+        if rate is not None:
+            features["امتیاز دیجی‌کالا"] = str(rate) + (" از ۵" if float(rate) <= 5 else "")
+        if count is not None:
+            features["تعداد امتیازها"] = str(count)
+
+    seller = variant.get("seller") or {}
+    warranty = variant.get("warranty") or variant.get("warranty_info")
+    seller_name = _dk_label(seller)
+    warranty_name = _dk_label(warranty)
+    if seller_name:
+        features["فروشنده پیش‌فرض"] = seller_name
+    if warranty_name:
+        features["گارانتی"] = warranty_name
+    discount = price_obj.get("discount_percent") or price_obj.get("discount")
+    if discount not in (None, "", 0):
+        features["درصد تخفیف"] = str(discount) + "٪"
+
+    specs = product.get("specifications") or product.get("specs") or product.get("attributes") or []
+    if isinstance(specs, dict):
+        specs = specs.get("groups") or specs.get("specifications") or [specs]
+    if isinstance(specs, list):
+        for group in specs:
+            if not isinstance(group, dict):
+                continue
+            attrs = group.get("attributes") or group.get("items") or group.get("specifications") or []
+            if isinstance(attrs, dict):
+                attrs = list(attrs.values())
+            if not isinstance(attrs, list):
+                continue
+            for attr in attrs:
+                if not isinstance(attr, dict):
+                    continue
+                name = _dk_label(attr.get("title") or attr.get("name") or attr.get("key"))
+                value = _dk_label(attr.get("values") or attr.get("value") or attr.get("values_text"))
+                if name and value:
+                    features[name] = value
+
+    for key, label in (("color", "رنگ"), ("size", "اندازه/سایز")):
+        value = _dk_label(variant.get(key))
+        if value:
+            features[label] = value
+    return features
+
+
+def _dk_availability(variant: dict, product: dict) -> str:
+    for obj in (variant, product):
+        for key in ("marketable", "is_available", "available"):
+            value = obj.get(key)
+            if isinstance(value, bool):
+                return "available" if value else "unavailable"
+        status = str(obj.get("status") or obj.get("stock_status") or "").lower()
+        if any(x in status for x in ("unavailable", "ناموجود", "out_of_stock")):
+            return "unavailable"
+        if any(x in status for x in ("available", "موجود", "marketable")):
+            return "available"
+    return "unknown"
 
 
 def collect_digikala(products: list[dict]) -> tuple[int, int]:
@@ -185,21 +286,63 @@ def collect_digikala(products: list[dict]) -> tuple[int, int]:
             data = payload.get("data") or {}
             product = data.get("product") or data
             variant = product.get("default_variant") or {}
-            price_obj = variant.get("price") or {}
-            # Digikala public product API reports monetary values in Rial.
-            amount = price_obj.get("selling_price")
-            amount_rial = rial(amount, "IRR")
+            price_obj = variant.get("price") or product.get("price") or {}
+            amount = price_obj.get("selling_price") or price_obj.get("selling_price_rial")
+            currency = "IRR"
+            if amount is None and price_obj.get("selling_price_toman") is not None:
+                amount, currency = price_obj.get("selling_price_toman"), "IRT"
+            amount_rial = rial(amount, currency)
+
+            features = digikala_features(product, variant, price_obj)
+            if features:
+                existing = SB.table("market_products").select("features,metadata").eq("id", p["id"]).limit(1).execute().data or []
+                old_features = (existing[0].get("features") or {}) if existing else {}
+                old_metadata = (existing[0].get("metadata") or {}) if existing else {}
+                merged = {**old_features, **features}
+                image = product.get("images") or product.get("image") or {}
+                if isinstance(image, list):
+                    image = image[0] if image else {}
+                image_url = _dk_label(image.get("url") or image.get("main_url")) if isinstance(image, dict) else None
+                variants = product.get("variants") or []
+                variant_preview = []
+                if isinstance(variants, list):
+                    for v in variants[:8]:
+                        if isinstance(v, dict):
+                            vp = v.get("price") or {}
+                            variant_preview.append({
+                                "id": v.get("id"),
+                                "price_rial": vp.get("selling_price") if isinstance(vp, dict) else None,
+                                "availability": _dk_availability(v, product),
+                                "color": _dk_label(v.get("color")),
+                                "seller": _dk_label(v.get("seller")),
+                            })
+                meta = {**old_metadata, "digikala_last_enriched_at": now_iso(),
+                        "digikala_endpoint": payload.get("_av_endpoint"),
+                        "digikala_variant_count": len(variants) if isinstance(variants, list) else None,
+                        "digikala_variants_preview": variant_preview}
+                update = {"features": merged, "metadata": meta}
+                if image_url:
+                    update["image_url"] = image_url
+                SB.table("market_products").update(update).eq("id", p["id"]).execute()
+                print(f"[digikala] enriched {p.get('name')}: {len(features)} feature fields", flush=True)
+
             if amount_rial:
+                seller = variant.get("seller") or {}
+                seller_name = _dk_label(seller)
+                availability = _dk_availability(variant, product)
                 SB.table("market_price_observations").insert({
-                    "product_id": p["id"], "source": "digikala", "amount_raw": amount,
-                    "currency": "IRR", "amount_rial": amount_rial, "availability": "available",
-                    "source_url": p.get("digikala_url"), "observed_at": now_iso(), "batch_id": BATCH,
-                    "raw_payload": {"product_id": pid, "variant_id": variant.get("id"), "price": price_obj}
+                    "product_id": p["id"], "source": "digikala", "seller_name": seller_name,
+                    "amount_raw": amount, "currency": currency, "amount_rial": amount_rial,
+                    "availability": availability, "source_url": p.get("digikala_url"),
+                    "observed_at": now_iso(), "batch_id": BATCH,
+                    "raw_payload": {"product_id": pid, "variant_id": variant.get("id"),
+                                    "price": price_obj, "endpoint": payload.get("_av_endpoint"),
+                                    "availability": availability}
                 }).execute()
                 inserted += 1
             else:
                 failed += 1
-                print(f"[digikala] no valid price in product payload for {pid}", file=sys.stderr)
+                print(f"[digikala] details fetched but no valid default-variant price for {pid}", file=sys.stderr)
             time.sleep(2.5)
         except Exception as e:
             failed += 1
