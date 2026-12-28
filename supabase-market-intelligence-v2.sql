@@ -62,3 +62,14 @@ create policy market_observations_authenticated_insert
   on public.market_price_observations
   for insert to authenticated
   with check (true);
+
+
+-- The scheduled collector uses the Supabase service_role key from GitHub Actions.
+-- service_role bypasses RLS but still needs SQL table/sequence privileges.
+grant all privileges on table
+  public.market_products,
+  public.market_product_matches,
+  public.market_price_observations,
+  public.market_ingestion_runs
+to service_role;
+grant usage, select, update on all sequences in schema public to service_role;
