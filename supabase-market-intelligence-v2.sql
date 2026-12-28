@@ -2,6 +2,9 @@
 -- Safe additive migration. Existing observations are preserved; no conversion to Rial is performed.
 
 alter table public.market_price_observations
+  alter column currency set default 'IRT';
+
+alter table public.market_price_observations
   add column if not exists amount_toman numeric(20,2),
   add column if not exists product_rating numeric(6,3),
   add column if not exists rating_count integer,
