@@ -51,3 +51,14 @@ create index if not exists market_observations_product_source_time_idx
 
 -- The existing market_latest_prices view is intentionally left unchanged for backward compatibility.
 -- The new dashboard reads market_price_observations directly for full historical series.
+
+
+-- Allow signed-in portal users to add manual/company price observations from the dashboard.
+-- Service-role ingestion remains server-side; no anonymous writes are enabled.
+grant insert on public.market_price_observations to authenticated;
+grant usage, select on sequence public.market_price_observations_id_seq to authenticated;
+drop policy if exists market_observations_authenticated_insert on public.market_price_observations;
+create policy market_observations_authenticated_insert
+  on public.market_price_observations
+  for insert to authenticated
+  with check (true);
