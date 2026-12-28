@@ -36,6 +36,8 @@ alter table public.market_ingestion_runs
   check (source in ('digikala','torob','technolife','catalog_import','both'));
 
 alter table public.market_price_observations
+  drop constraint if exists market_rating_nonnegative;
+alter table public.market_price_observations
   add constraint market_rating_nonnegative
   check ((product_rating is null or product_rating >= 0)
      and (rating_count is null or rating_count >= 0)
