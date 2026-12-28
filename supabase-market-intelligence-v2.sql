@@ -46,16 +46,5 @@ alter table public.market_price_observations
 create index if not exists market_observations_product_source_time_idx
   on public.market_price_observations(product_id, source, observed_at desc);
 
-create or replace view public.market_latest_prices
-with (security_invoker = true) as
-select distinct on (o.product_id, o.source, coalesce(o.seller_name,''))
-  o.id, o.product_id, o.source, o.seller_name,
-  coalesce(o.amount_toman, case when o.currency='IRT' then o.amount_raw end) as amount_toman,
-  o.currency, o.availability, o.source_url, o.observed_at, o.batch_id,
-  o.product_rating, o.rating_count, o.review_count, o.rating_scale,
-  o.source_product_id, o.source_product_title
-from public.market_price_observations o
-order by o.product_id, o.source, coalesce(o.seller_name,''), o.observed_at desc;
-
-grant select on public.market_latest_prices to authenticated;
-grant select on public.market_price_observations to authenticated;
+-- The existing market_latest_prices view is intentionally left unchanged for backward compatibility.
+-- The new dashboard reads market_price_observations directly for full historical series.
