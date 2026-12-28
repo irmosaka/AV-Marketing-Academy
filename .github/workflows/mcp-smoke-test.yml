@@ -47,10 +47,12 @@ jobs:
           DIGIKALA_MCP_PROXY: ${{ secrets.DIGIKALA_MCP_PROXY }}
           TOROB_MCP_PROXY: ${{ secrets.TOROB_MCP_PROXY }}
           TECHNOLIFE_MCP_PROXY: ${{ secrets.TECHNOLIFE_MCP_PROXY }}
+          SOURCES_INPUT: ${{ inputs.sources || 'all' }}
+          QUERY_INPUT: ${{ inputs.query || 'تلویزیون' }}
         run: |
           python scripts/market_intelligence/mcp_smoke.py \
-            --sources "${{ inputs.sources }}" \
-            --query "${{ inputs.query }}" \
+            --sources "$SOURCES_INPUT" \
+            --query "$QUERY_INPUT" \
             --output mcp-smoke-results.json
       - name: Upload test report
         if: always()
