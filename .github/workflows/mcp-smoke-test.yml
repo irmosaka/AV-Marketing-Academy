@@ -14,10 +14,10 @@ on:
         default: all
         type: choice
         options: [all, digikala, torob, technolife]
-      query:
-        description: Persian AV product query
+      queries:
+        description: Comma-separated AV pilot queries
         required: true
-        default: تلویزیون
+        default: تلویزیون,ساندبار,اسپیکر,مانیتور
         type: string
 
 permissions:
@@ -48,11 +48,11 @@ jobs:
           TOROB_MCP_PROXY: ${{ secrets.TOROB_MCP_PROXY }}
           TECHNOLIFE_MCP_PROXY: ${{ secrets.TECHNOLIFE_MCP_PROXY }}
           SOURCES_INPUT: ${{ inputs.sources || 'all' }}
-          QUERY_INPUT: ${{ inputs.query || 'تلویزیون' }}
+          QUERIES_INPUT: ${{ inputs.queries || 'تلویزیون,ساندبار,اسپیکر,مانیتور' }}
         run: |
           python scripts/market_intelligence/mcp_smoke.py \
             --sources "$SOURCES_INPUT" \
-            --query "$QUERY_INPUT" \
+            --queries "$QUERIES_INPUT" \
             --output mcp-smoke-results.json
       - name: Upload test report
         if: always()
