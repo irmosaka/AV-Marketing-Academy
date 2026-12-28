@@ -12,9 +12,9 @@ Configure these repository Actions secrets before enabling scheduled runs:
 The service-role key is used only in the GitHub Actions runner. Never put it in React, HTML, Vite variables, or committed files.
 
 ## One-time setup
-1. Run `supabase-market-intelligence-migration.sql` in the Supabase SQL editor.
+1. Run `supabase-market-intelligence-migration.sql` and `supabase-market-intelligence-v2.sql` in the Supabase SQL editor.
 2. Add the Actions secrets above.
-3. Run the workflow manually once. It imports the Apple-to-Apple catalog, then collects prices for products with known source URLs/IDs.
+3. Run the workflow manually once with `catalog` to import the Apple-to-Apple catalog and dated historical snapshots; choose `both` only when you want to attempt live Digikala/Torob collection too.
 
 ## Digikala endpoint smoke test
 
@@ -23,7 +23,7 @@ The React build workflow runs `digikala_probe.py` against a known AV catalog pro
 **Latest observed smoke-test result (2026-12-27):** the v2 detail endpoint returned HTTP 403 from the GitHub-hosted runner; both legacy routes returned HTTP 307 self-redirects without usable product payloads. Therefore the direct Digikala connector is currently blocked/unverified in this execution environment. Do not treat Digikala prices or specifications as live until an approved access route is available and a real ingestion run succeeds.
 
 ## Data rules
-- Canonical storage is Rial. Source values in Toman are multiplied by 10 exactly once at ingestion.
+- Dashboard display and canonical market-comparison unit are Toman. Keep each source's original amount and currency explicit; never relabel Rial as Toman or multiply a Toman amount by 10. Legacy Rial-only records are not shown in the Toman dashboard unless a verified conversion is available.
 - Every observation is append-only; do not overwrite historical prices.
 - A zero or missing price is not treated as a valid price observation.
 - A Torob search result is not automatically linked to a catalog item unless model/title matching is sufficiently strong. Uncertain matches are logged for review.

@@ -1,6 +1,11 @@
 name: AV Market Intelligence collection
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/market_intelligence/**"
+      - ".github/workflows/market-intelligence.yml"
   workflow_dispatch:
     inputs:
       collect:
@@ -38,5 +43,5 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           TOROB_API_BASE: ${{ secrets.TOROB_API_BASE }}
           MARKET_HTTP_PROXY: ${{ secrets.MARKET_HTTP_PROXY }}
-          COLLECT_MODE: ${{ github.event.inputs.collect || 'both' }}
+          COLLECT_MODE: ${{ github.event_name == 'push' && 'catalog' || github.event.inputs.collect || 'both' }}
         run: python scripts/market_intelligence/collector.py
