@@ -39,7 +39,7 @@ jobs:
         run: pip install -r scripts/market_intelligence/requirements.txt
       - name: Run collector
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: https://tihmefrvlstiskdygwlb.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           TOROB_API_BASE: ${{ secrets.TOROB_API_BASE }}
           MARKET_HTTP_PROXY: ${{ secrets.MARKET_HTTP_PROXY }}
