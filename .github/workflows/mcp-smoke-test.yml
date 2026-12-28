@@ -1,6 +1,11 @@
 name: AV marketplace MCP live smoke test
 
 on:
+  push:
+    branches: [feature/iran-mcp-source-adapters]
+    paths:
+      - 'scripts/market_intelligence/mcp_smoke.py'
+      - '.github/workflows/mcp-smoke-test.yml'
   workflow_dispatch:
     inputs:
       sources:
