@@ -119,7 +119,8 @@ async def probe(name: str, query: str, timeout: int) -> dict[str, Any]:
 async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sources", default="all", help="all or comma-separated: digikala,torob,technolife")
-    parser.add_argument("--query", default="تلویزیون")
+    parser.add_argument("--query", default="تلویزیون", help="Single query (backward-compatible)")
+    parser.add_argument("--queries", default="", help="Comma-separated AV pilot queries")
     parser.add_argument("--timeout", type=int, default=90)
     parser.add_argument("--output", default="mcp-smoke-results.json")
     args = parser.parse_args()
@@ -127,11 +128,17 @@ async def main() -> int:
     invalid = sorted(set(selected) - set(SOURCES))
     if invalid:
         parser.error("Unknown source(s): " + ", ".join(invalid))
-    results = await asyncio.gather(*(probe(name, args.query, args.timeout) for name in selected))
+    queries = [q.strip() for q in (args.queries or args.query).split(",") if q.strip()]
+    results = []
+    # Sequential calls per server reduce burst/rate-limit risk, especially on Torob.
+    for name in selected:
+        for query in queries:
+            results.append(await probe(name, query, args.timeout))
     payload = {
         "schema_version": 1,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "scope": "AV marketplace read-only smoke test; query-level results are not SKU matches",
+        "queries": queries,
         "results": results,
         "summary": {r["source"]: r["status"] for r in results},
     }
