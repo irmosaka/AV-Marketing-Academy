@@ -1,0 +1,57 @@
+name: AV marketplace MCP live smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: Which upstream MCP servers to test
+        required: true
+        default: all
+        type: choice
+        options: [all, digikala, torob, technolife]
+      query:
+        description: Persian AV product query
+        required: true
+        default: تلویزیون
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: av-mcp-smoke-test
+  cancel-in-progress: false
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+      - name: Install MCP client
+        run: python -m pip install "mcp>=2.2,<3"
+      - name: Run read-only live probes
+        env:
+          DIGIKALA_MCP_PROXY: ${{ secrets.DIGIKALA_MCP_PROXY }}
+          TOROB_MCP_PROXY: ${{ secrets.TOROB_MCP_PROXY }}
+          TECHNOLIFE_MCP_PROXY: ${{ secrets.TECHNOLIFE_MCP_PROXY }}
+        run: |
+          python scripts/market_intelligence/mcp_smoke.py \
+            --sources "${{ inputs.sources }}" \
+            --query "${{ inputs.query }}" \
+            --output mcp-smoke-results.json
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: av-mcp-smoke-report-${{ github.run_id }}
+          path: mcp-smoke-results.json
+          if-no-files-found: warn
+          retention-days: 14
