@@ -33,3 +33,10 @@ The React build workflow runs `digikala_probe.py` against a known AV catalog pro
 ## Source limitations
 Digikala collection tries the public product-detail endpoint `/v2/product/{id}/` first, then `/v1/product/{id}/` and `/product/v1/products/{id}/` as legacy fallbacks. It records the default-variant price and enriches the shared product catalog with available title, brand, category, rating, seller, warranty, discount, color/size and grouped technical specifications. It also stores a small variant preview and the endpoint used in product metadata. This is an unofficial public web endpoint, not a contracted commercial API; it may change, rate-limit or block automated traffic. The previous third-party MCP endpoint is intentionally not used by the scheduled collector because it is an independent dependency and its published project license is non-commercial.
 Torob collection calls the public search endpoint (`/v4/base-product/search/`) and reads the result-card price in Toman. This is also an unofficial endpoint, not a guaranteed commercial API. The official Torob Sync repository documents a merchant-to-Torob product feed, not a competitor-price lookup API. Validate current endpoint access and terms before treating either connector as production-grade.
+
+
+## Collector validation
+- IRT observations are written to `amount_toman` with the source value unchanged. IRR observations remain explicitly labeled IRR and are not converted or exposed as Toman.
+- The legacy `amount_rial` column is populated only for source values explicitly labeled IRR; it is never populated with a multiplied IRT value.
+- Failures while importing the legacy TV price panel now fail the collector instead of being silently ignored. Historical snapshot fetch errors are counted and included in the ingestion-run details.
+- Every run prints a compact summary with catalog, historical, live-observation, and failure counts. A green workflow is not treated as proof that every source imported successfully.

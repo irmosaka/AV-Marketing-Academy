@@ -63,14 +63,13 @@ def dkp_id(url: str | None) -> str | None:
     return m.group(1) if m else None
 
 
-def rial(amount: Any, currency: str) -> int | None:
+def positive_amount(amount: Any) -> int | None:
+    """Return a positive source amount without changing its currency or scale."""
     try:
-        n = int(float(amount))
+        value = int(float(amount))
     except (TypeError, ValueError):
         return None
-    if n <= 0:
-        return None
-    return n * 10 if currency.upper() in ("IRT", "TOMAN", "تومان") else n
+    return value if value > 0 else None
 
 
 def import_catalog() -> int:
@@ -106,13 +105,13 @@ def import_catalog() -> int:
         if row:
             count += 1
             old_price = p.get("price")
-            amount = rial(old_price, "IRT")
+            amount = positive_amount(old_price)
             if amount and p.get("lastPriceUpdate"):
                 existing = SB.table("market_price_observations").select("id").eq("product_id", row["id"]).eq("source", "legacy_catalog").eq("observed_at", p["lastPriceUpdate"]).limit(1).execute().data
                 if not existing:
                     SB.table("market_price_observations").insert({
                         "product_id": row["id"], "source": "legacy_catalog",
-                        "amount_raw": old_price, "currency": "IRT", "amount_rial": amount,
+                        "amount_raw": old_price, "currency": "IRT", "amount_toman": amount,
                         "availability": "unknown", "source_url": p.get("digikalaUrl"),
                         "observed_at": p["lastPriceUpdate"], "batch_id": BATCH,
                         "raw_payload": {"legacy_id": p.get("id"), "note": "Imported catalog snapshot; not a live observation"}
@@ -144,7 +143,7 @@ def import_catalog() -> int:
                 continue
             for entry in item.get("price_entries") or []:
                 raw_amount = entry.get("amount")
-                amount_rial = rial(raw_amount, "IRR")
+                amount_rial = positive_amount(raw_amount)
                 if not amount_rial:
                     continue
                 source = "company" if entry.get("list_type") == "company" else "manual"
@@ -158,7 +157,7 @@ def import_catalog() -> int:
                         "raw_payload": {"legacy_price_product_id": item["id"], "list_type": entry.get("list_type")}
                     }).execute()
     except Exception as e:
-        print(f"[catalog] existing TV price panel import skipped: {e}", file=sys.stderr)
+        raise RuntimeError(f"existing TV price panel import failed: {e}") from e
     return count
 
 
@@ -313,7 +312,7 @@ def collect_digikala(products: list[dict]) -> tuple[int, int]:
             currency = "IRR"
             if amount is None and price_obj.get("selling_price_toman") is not None:
                 amount, currency = price_obj.get("selling_price_toman"), "IRT"
-            amount_rial = rial(amount, currency)
+            amount_value = positive_amount(amount)
 
             features = digikala_features(product, variant, price_obj)
             if features:
@@ -348,13 +347,13 @@ def collect_digikala(products: list[dict]) -> tuple[int, int]:
                 SB.table("market_products").update(update).eq("id", p["id"]).execute()
                 print(f"[digikala] enriched {p.get('name')}: {len(features)} feature fields", flush=True)
 
-            if amount_rial:
+            if amount_value:
                 seller = variant.get("seller") or {}
                 seller_name = _dk_label(seller)
                 availability = _dk_availability(variant, product)
                 SB.table("market_price_observations").insert({
                     "product_id": p["id"], "source": "digikala", "seller_name": seller_name,
-                    "amount_raw": amount, "currency": currency, "amount_rial": amount_rial,
+                    "amount_raw": amount, "currency": currency, "amount_toman": amount_value if currency == "IRT" else None, "amount_rial": amount_value if currency == "IRR" else None,
                     "availability": availability, "source_url": p.get("digikala_url"),
                     "observed_at": now_iso(), "batch_id": BATCH,
                     "raw_payload": {"product_id": pid, "variant_id": variant.get("id"),
@@ -400,16 +399,16 @@ def collect_torob(products: list[dict]) -> tuple[int, int]:
                 else:
                     continue
                 raw_price = item.get("price") or item.get("price_toman")
-                price_rial = rial(raw_price, "IRT")
-                if price_rial:
-                    candidates.append((confidence, item, raw_price, price_rial))
+                price_toman = positive_amount(raw_price)
+                if price_toman:
+                    candidates.append((confidence, item, raw_price, price_toman))
             if not candidates:
                 failed += 1
                 print(f"[torob] no exact model/title match: {p.get('name')}", file=sys.stderr)
                 time.sleep(2.5)
                 continue
             candidates.sort(key=lambda x: x[3])
-            confidence, item, raw_price, price_rial = candidates[0]
+            confidence, item, raw_price, price_toman = candidates[0]
             source_url = item.get("web_url") or item.get("url") or item.get("more_info_url")
             external_id = str(item.get("prk") or item.get("id") or "")
             if external_id:
@@ -422,7 +421,7 @@ def collect_torob(products: list[dict]) -> tuple[int, int]:
             SB.table("market_price_observations").insert({
                 "product_id": p["id"], "source": "torob",
                 "seller_name": item.get("shop_text") or item.get("shop_name"),
-                "amount_raw": raw_price, "currency": "IRT", "amount_rial": price_rial,
+                "amount_raw": raw_price, "currency": "IRT", "amount_toman": price_toman,
                 "availability": "available", "source_url": source_url,
                 "observed_at": now_iso(), "batch_id": BATCH,
                 "raw_payload": {"search_result": item, "match_confidence": confidence}
@@ -507,6 +506,7 @@ def import_price_dashboard_snapshots() -> int:
         ("digikala", "monitor", "2026-09-07", "https://raw.githubusercontent.com/irmosaka/price-dashboard/main/data/it/digikala-2026-09-07.json")
     ]
     inserted = 0
+    errors = []
     for source, category, day, url in snapshots:
         try:
             response = S.get(url, timeout=60)
@@ -534,8 +534,8 @@ def import_price_dashboard_snapshots() -> int:
                     if category == "tv" and "تلویزیون" not in title.lower() and "television" not in title.lower():
                         continue
                     amount = price_from_text(price_text)
-                    amount_rial = rial(amount, "IRT")
-                    if not amount_rial:
+                    amount_toman = positive_amount(amount)
+                    if not amount_toman:
                         continue
                     product = product_for_snapshot(title, category, source, link)
                     if not product:
@@ -545,14 +545,15 @@ def import_price_dashboard_snapshots() -> int:
                         continue
                     SB.table("market_price_observations").insert({
                         "product_id": product["id"], "source": source, "amount_raw": amount,
-                        "currency": "IRT", "amount_rial": amount_rial, "availability": "unknown",
+                        "currency": "IRT", "amount_toman": amount_toman, "availability": "unknown",
                         "source_url": link, "observed_at": observed, "batch_id": BATCH,
                         "raw_payload": {"catalog_source": "price-dashboard", "snapshot_date": day, "raw_card": raw}
                     }).execute()
                     inserted += 1
         except Exception as e:
+            errors.append(f"{source}/{category}/{day}: {e}")
             print(f"[price-dashboard snapshot] {source}/{category}/{day}: {e}", file=sys.stderr)
-    return inserted
+    return inserted, errors
 
 
 def main():
@@ -562,19 +563,20 @@ def main():
     SB.table("market_ingestion_runs").insert({"id": run_id, "source": "catalog_import" if selected == "catalog" else selected, "status": "running", "started_at": start, "details": {"mode": selected, "batch_id": BATCH}}).execute()
     try:
         imported = import_catalog()
-        snapshot_imported = import_price_dashboard_snapshots()
+        snapshot_imported, snapshot_errors = import_price_dashboard_snapshots()
         rows = SB.table("market_products").select("id,name,brand,model,category,digikala_url,digikala_product_id,torob_url,active").eq("active", True).in_("category", ["tv", "audio", "monitor", "digital"]).execute().data or []
         total_inserted = total_failed = 0
         if selected in ("both", "digikala"):
             n, f = collect_digikala(rows); total_inserted += n; total_failed += f
         if selected in ("both", "torob"):
             n, f = collect_torob(rows); total_inserted += n; total_failed += f
-        status = "success" if total_failed == 0 else "partial" if total_inserted or imported else "failed"
+        status = "success" if total_failed == 0 and not snapshot_errors else "partial" if total_inserted or imported or snapshot_imported else "failed"
         SB.table("market_ingestion_runs").update({
             "status": status, "finished_at": now_iso(), "products_attempted": len(rows),
             "observations_inserted": total_inserted, "products_failed": total_failed,
-            "details": {"mode": selected, "catalog_products_imported": imported, "historical_snapshot_observations_imported": snapshot_imported, "batch_id": BATCH}
+            "details": {"mode": selected, "catalog_products_imported": imported, "historical_snapshot_observations_imported": snapshot_imported, "historical_snapshot_errors": snapshot_errors, "batch_id": BATCH}
         }).eq("id", run_id).execute()
+        print(f"[summary] mode={selected} catalog_products={imported} historical_observations={snapshot_imported} snapshot_errors={len(snapshot_errors)} live_observations={total_inserted} live_failures={total_failed} status={status}", flush=True)
         if status == "failed": raise SystemExit(1)
     except Exception as e:
         SB.table("market_ingestion_runs").update({"status": "failed", "finished_at": now_iso(), "error_summary": str(e)[:1500]}).eq("id", run_id).execute()
