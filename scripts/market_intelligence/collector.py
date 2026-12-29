@@ -19,7 +19,7 @@ from supabase import create_client
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG_URL = "https://raw.githubusercontent.com/irmosaka/apple-to-apple/main/data/products.json"
-TOROB_API_BASE = os.getenv("TOROB_API_BASE", "https://api.torob.com").rstrip("/")
+TOROB_API_BASE = (os.getenv("TOROB_API_BASE") or "https://api.torob.com").strip().rstrip("/")
 MODE = os.getenv("COLLECT_MODE", "both")
 HEADERS = {"User-Agent": "AV-Market-Intelligence/1.0 (+scheduled market research)", "Accept": "application/json"}
 S = requests.Session()
