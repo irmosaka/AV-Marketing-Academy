@@ -63,14 +63,13 @@ def dkp_id(url: str | None) -> str | None:
     return m.group(1) if m else None
 
 
-def rial(amount: Any, currency: str) -> int | None:
+def positive_amount(amount: Any) -> int | None:
+    """Return a positive source amount without changing its currency or scale."""
     try:
-        n = int(float(amount))
+        value = int(float(amount))
     except (TypeError, ValueError):
         return None
-    if n <= 0:
-        return None
-    return n * 10 if currency.upper() in ("IRT", "TOMAN", "تومان") else n
+    return value if value > 0 else None
 
 
 def import_catalog() -> int:
@@ -106,13 +105,13 @@ def import_catalog() -> int:
         if row:
             count += 1
             old_price = p.get("price")
-            amount = rial(old_price, "IRT")
+            amount = positive_amount(old_price)
             if amount and p.get("lastPriceUpdate"):
                 existing = SB.table("market_price_observations").select("id").eq("product_id", row["id"]).eq("source", "legacy_catalog").eq("observed_at", p["lastPriceUpdate"]).limit(1).execute().data
                 if not existing:
                     SB.table("market_price_observations").insert({
                         "product_id": row["id"], "source": "legacy_catalog",
-                        "amount_raw": old_price, "currency": "IRT", "amount_rial": amount,
+                        "amount_raw": old_price, "currency": "IRT", "amount_toman": amount,
                         "availability": "unknown", "source_url": p.get("digikalaUrl"),
                         "observed_at": p["lastPriceUpdate"], "batch_id": BATCH,
                         "raw_payload": {"legacy_id": p.get("id"), "note": "Imported catalog snapshot; not a live observation"}
@@ -144,8 +143,8 @@ def import_catalog() -> int:
                 continue
             for entry in item.get("price_entries") or []:
                 raw_amount = entry.get("amount")
-                amount_rial = rial(raw_amount, "IRR")
-                if not amount_rial:
+                amount_rial = positive_amount(raw_amount)
+                if not amount_toman:
                     continue
                 source = "company" if entry.get("list_type") == "company" else "manual"
                 observed = entry.get("updated_at") or now_iso()
@@ -158,7 +157,7 @@ def import_catalog() -> int:
                         "raw_payload": {"legacy_price_product_id": item["id"], "list_type": entry.get("list_type")}
                     }).execute()
     except Exception as e:
-        print(f"[catalog] existing TV price panel import skipped: {e}", file=sys.stderr)
+        raise RuntimeError(f"existing TV price panel import failed: {e}") from e
     return count
 
 
@@ -313,7 +312,7 @@ def collect_digikala(products: list[dict]) -> tuple[int, int]:
             currency = "IRR"
             if amount is None and price_obj.get("selling_price_toman") is not None:
                 amount, currency = price_obj.get("selling_price_toman"), "IRT"
-            amount_rial = rial(amount, currency)
+            amount_value = positive_amount(amount)
 
             features = digikala_features(product, variant, price_obj)
             if features:
@@ -348,13 +347,13 @@ def collect_digikala(products: list[dict]) -> tuple[int, int]:
                 SB.table("market_products").update(update).eq("id", p["id"]).execute()
                 print(f"[digikala] enriched {p.get('name')}: {len(features)} feature fields", flush=True)
 
-            if amount_rial:
+            if amount_value:
                 seller = variant.get("seller") or {}
                 seller_name = _dk_label(seller)
                 availability = _dk_availability(variant, product)
                 SB.table("market_price_observations").insert({
                     "product_id": p["id"], "source": "digikala", "seller_name": seller_name,
-                    "amount_raw": amount, "currency": currency, "amount_rial": amount_rial,
+                    "amount_raw": amount, "currency": currency, "amount_toman": amount if currency == "IRT" else None, "amount_rial": amount_rial if currency == "IRR" else None,
                     "availability": availability, "source_url": p.get("digikala_url"),
                     "observed_at": now_iso(), "batch_id": BATCH,
                     "raw_payload": {"product_id": pid, "variant_id": variant.get("id"),
@@ -400,9 +399,9 @@ def collect_torob(products: list[dict]) -> tuple[int, int]:
                 else:
                     continue
                 raw_price = item.get("price") or item.get("price_toman")
-                price_rial = rial(raw_price, "IRT")
-                if price_rial:
-                    candidates.append((confidence, item, raw_price, price_rial))
+                price_toman = positive_amount(raw_price)
+                if price_toman:
+                    candidates.append((confidence, item, raw_price, price_toman))
             if not candidates:
                 failed += 1
                 print(f"[torob] no exact model/title match: {p.get('name')}", file=sys.stderr)
@@ -422,7 +421,7 @@ def collect_torob(products: list[dict]) -> tuple[int, int]:
             SB.table("market_price_observations").insert({
                 "product_id": p["id"], "source": "torob",
                 "seller_name": item.get("shop_text") or item.get("shop_name"),
-                "amount_raw": raw_price, "currency": "IRT", "amount_rial": price_rial,
+                "amount_raw": raw_price, "currency": "IRT", "amount_toman": price_toman,
                 "availability": "available", "source_url": source_url,
                 "observed_at": now_iso(), "batch_id": BATCH,
                 "raw_payload": {"search_result": item, "match_confidence": confidence}
@@ -534,7 +533,7 @@ def import_price_dashboard_snapshots() -> int:
                     if category == "tv" and "تلویزیون" not in title.lower() and "television" not in title.lower():
                         continue
                     amount = price_from_text(price_text)
-                    amount_rial = rial(amount, "IRT")
+                    amount_toman = positive_amount(amount)
                     if not amount_rial:
                         continue
                     product = product_for_snapshot(title, category, source, link)
@@ -545,7 +544,7 @@ def import_price_dashboard_snapshots() -> int:
                         continue
                     SB.table("market_price_observations").insert({
                         "product_id": product["id"], "source": source, "amount_raw": amount,
-                        "currency": "IRT", "amount_rial": amount_rial, "availability": "unknown",
+                        "currency": "IRT", "amount_toman": amount_toman, "availability": "unknown",
                         "source_url": link, "observed_at": observed, "batch_id": BATCH,
                         "raw_payload": {"catalog_source": "price-dashboard", "snapshot_date": day, "raw_card": raw}
                     }).execute()
