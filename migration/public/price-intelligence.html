@@ -158,7 +158,8 @@ async function loadImportBatches(){
  if(error){meta.textContent="خطا در دریافت فایل‌ها";body.innerHTML='<tr><td colspan="7" class="empty">فهرست فایل‌ها دریافت نشد: '+esc(error.message)+'</td></tr>';return}
  meta.textContent=fmt((batches||[]).length)+" بارگذاری · حداکثر ۲۰۰ مورد اخیر";
  if(!batches?.length){body.innerHTML='<tr><td colspan="7" class="empty">هنوز فایلی بارگذاری نشده است.</td></tr>';return}
- body.innerHTML=batches.map(b=>'<tr><td class="brand-name">'+esc(b.file_name||"بدون نام")+'</td><td>'+isoToJalali(b.source_date)+'</td><td>'+new Date(b.uploaded_at).toLocaleString("fa-IR")+'</td><td>'+fmt(b.product_count||0)+'</td><td>'+fmt(b.price_count||0)+'</td><td><span class="sub">'+(b.file_sha256?esc(b.file_sha256.slice(0,12))+"…":"قدیمی · بدون شناسه")+'</span></td><td><button class="danger-btn" type="button" data-delete-batch="'+b.id+'">حذف این بارگذاری</button></td></tr>').join("");
+ const legacyKeys=new Map();(batches||[]).filter(b=>!b.file_sha256).forEach(b=>{const key=(b.file_name||"").trim().toLowerCase()+"|"+b.source_date;legacyKeys.set(key,(legacyKeys.get(key)||0)+1)});
+ body.innerHTML=batches.map(b=>{const key=(b.file_name||"").trim().toLowerCase()+"|"+b.source_date,legacyDuplicate=!b.file_sha256&&(legacyKeys.get(key)||0)>1,status=b.file_sha256?esc(b.file_sha256.slice(0,12))+"…":legacyDuplicate?"نام و تاریخ تکراری · بررسی شود":"قدیمی · بدون شناسه";return '<tr><td class="brand-name">'+esc(b.file_name||"بدون نام")+'</td><td>'+isoToJalali(b.source_date)+'</td><td>'+new Date(b.uploaded_at).toLocaleString("fa-IR")+'</td><td>'+fmt(b.product_count||0)+'</td><td>'+fmt(b.price_count||0)+'</td><td><span class="sub">'+status+'</span></td><td><button class="danger-btn" type="button" data-delete-batch="'+b.id+'">حذف این بارگذاری</button></td></tr>'}).join("");
  body.querySelectorAll("[data-delete-batch]").forEach(btn=>btn.addEventListener("click",()=>deleteImportBatch(btn.dataset.deleteBatch)));
 }
 async function deleteImportBatch(batchId){
@@ -167,7 +168,7 @@ async function deleteImportBatch(batchId){
  if(error||!batch)return toast("اطلاعات فایل برای حذف دریافت نشد: "+(error?.message||"رکورد پیدا نشد"));
  const {count,error:countError}=await sb.from("price_import_entries").select("*",{count:"exact",head:true}).eq("batch_id",batchId);
  if(countError)return toast("بررسی سوابق فایل ناموفق بود: "+countError.message);
- const confirmed=window.confirm("حذف بارگذاری؟\n\n"+(batch.file_name||"فایل بدون نام")+" · "+isoToJalali(batch.source_date)+"\n"+fmt(count||0)+" ردیف سابقه قیمت حذف می‌شود.\nقیمت‌های فعلی مرتبط با این فایل به آخرین فایل معتبر قبلی برمی‌گردند؛ ویرایش‌های دستی حفظ می‌شوند.\n\nاین عملیات قابل بازگشت نیست.");
+ const confirmed=window.confirm("حذف بارگذاری؟\n\n"+(batch.file_name||"فایل بدون نام")+" · "+isoToJalali(batch.source_date)+"\n"+fmt(count||0)+" ردیف سابقه قیمت حذف می‌شود.\nقیمت‌های فعلیِ منتسب به این فایل به آخرین فایل معتبر قبلی برمی‌گردند؛ ویرایش‌های دستی حفظ می‌شوند. رکوردهای قدیمیِ بدون انتساب قطعی دست‌نخورده می‌مانند.\n\nاین عملیات قابل بازگشت نیست.");
  if(!confirmed)return;
  showLoading("در حال حذف امن فایل و بازسازی قیمت‌های فعلی…");
  try{
