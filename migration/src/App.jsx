@@ -233,7 +233,8 @@ function App() {
     const {error}=await supabase.from("supply_chain_media").upsert({slot,title:SUPPLY_MEDIA_SLOTS.find(x=>x.id===slot)?.label||slot,file_path:path,public_url:publicUrl,uploaded_by:user.id,updated_at:new Date().toISOString()},{onConflict:"slot"});
     if(error){await supabase.storage.from("portal-media").remove([path]);throw error;}
     await loadSupply();notify("تصویر بخش زنجیره تأمین به‌روزرسانی شد.");
-  };\n  const changeSupplyStage=async(line,nextStage,note="")=>{
+  };
+  const changeSupplyStage=async(line,nextStage,note="")=>{
     if(!canManageSupplyChain)throw new Error("مجوز تغییر مرحله ندارید.");
     if(line.stage===nextStage)return;
     const {error}=await supabase.from("supply_order_lines").update({stage:nextStage,updated_at:new Date().toISOString()}).eq("id",line.id);
