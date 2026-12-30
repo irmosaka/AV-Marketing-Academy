@@ -53,7 +53,7 @@ async function loadUserRole(){
   sb.rpc("is_price_intelligence_admin"),sb.rpc("is_price_index_uploader")
  ]);
  isAdmin=!adminError&&adminData===true;
- canUploadPriceIndex=!uploadError&&uploadData===true;
+ canUploadPriceIndex=isAdmin||(!uploadError&&uploadData===true);
  document.querySelectorAll(".admin-only").forEach(el=>el.classList.toggle("hidden",!isAdmin));
  document.querySelectorAll(".price-upload-only").forEach(el=>el.classList.toggle("hidden",!canUploadPriceIndex));
  $("matrixEditHint").textContent=isAdmin?"مدیر: قیمت‌ها را مستقیماً ویرایش کنید؛ Enter یا خروج از فیلد برای ثبت.":"حالت فقط‌خواندنی؛ ویرایش اطلاعات فقط برای مدیران فعال است.";
@@ -328,7 +328,7 @@ async function importWorkbook(file){
  const batchPayload={file_name:file.name,source_date:parsedDate,uploaded_by:user.id,product_count:prod.length,price_count:priceRows.filter(x=>x.amount!=null).length,file_sha256:fileHash};
  const {data:batch,error:batchErr}=await sb.from("price_import_batches").insert(batchPayload).select().single();if(batchErr)throw batchErr;
  const snapshots=priceRows.map(x=>({batch_id:batch.id,product_id:x.product_id,list_type:x.list_type,amount:x.amount}));
- for(let i=0;i<snapshots.length;i+=200){const {error}=await sb.from("price_import_entries").insert(snapshots.slice(i,i+200));if(error){await sb.from("price_import_batches").delete().eq("id",batch.id);throw error}}
+ for(let i=0;i<snapshots.length;i+=200){const {error}=await sb.from("price_import_entries").insert(snapshots.slice(i,i+200));if(error){await sb.rpc("remove_incomplete_price_import_batch",{p_batch_id:batch.id});throw error}}
  for(let i=0;i<priceRows.length;i+=100){const {error}=await sb.from("price_entries").upsert(priceRows.slice(i,i+100).map(x=>({...x,source_batch_id:batch.id})),{onConflict:"product_id,list_type"});if(error)throw error}
  await loadAll();toast("فایل ثبت شد: "+prod.length+" مدل، "+batchPayload.price_count+" قیمت. حالا با فایل قبلی قابل مقایسه است.")
 }
