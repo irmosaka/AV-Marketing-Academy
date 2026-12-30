@@ -230,8 +230,10 @@ function App() {
     const path=user.id+"/supply-chain/"+slot+"-"+crypto.randomUUID()+"."+ext;
     const {error:up}=await supabase.storage.from("portal-media").upload(path,file,{upsert:false,contentType:file.type});if(up)throw up;
     const publicUrl=supabase.storage.from("portal-media").getPublicUrl(path).data.publicUrl;
+    const previous=supplyMedia.find(x=>x.slot===slot)?.file_path;
     const {error}=await supabase.from("supply_chain_media").upsert({slot,title:SUPPLY_MEDIA_SLOTS.find(x=>x.id===slot)?.label||slot,file_path:path,public_url:publicUrl,uploaded_by:user.id,updated_at:new Date().toISOString()},{onConflict:"slot"});
     if(error){await supabase.storage.from("portal-media").remove([path]);throw error;}
+    if(previous&&previous!==path)await supabase.storage.from("portal-media").remove([previous]);
     await loadSupply();notify("تصویر بخش زنجیره تأمین به‌روزرسانی شد.");
   };
   const changeSupplyStage=async(line,nextStage,note="")=>{
