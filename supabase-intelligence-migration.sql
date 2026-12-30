@@ -391,7 +391,7 @@ grant execute on function public.is_academy_staff() to authenticated;
 -- Private file bucket. Access is mediated by Storage RLS and the documents table.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values ('portal-documents','portal-documents',false,52428800,
- array['application/pdf','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/msword','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/vnd.ms-powerpoint','text/csv','image/png','image/jpeg','image/webp'])
+ array['application/pdf','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/msword','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/vnd.ms-powerpoint','text/csv','image/png','image/jpeg','image/webp','text/html'])
 on conflict (id) do update set
  public = false,
  file_size_limit = excluded.file_size_limit,

@@ -20,5 +20,51 @@ jobs:
         run: |
           node --check app.js
           node --check profile-ui.js
+          node --check migration/public/embedded-theme.js
+      - name: Check embedded dashboard scripts
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess
+
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.skip = False
+                  self.parts = []
+                  self.current = []
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() != "script":
+                      return
+                  attrs = dict(attrs)
+                  self.active = "src" not in attrs
+                  self.skip = attrs.get("type", "").lower() in {"application/json", "application/ld+json"}
+                  self.current = []
+              def handle_data(self, data):
+                  if self.active and not self.skip:
+                      self.current.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.active:
+                      code = "".join(self.current).strip()
+                      if code:
+                          self.parts.append(code)
+                      self.active = False
+                      self.skip = False
+
+          for page in [
+              "migration/public/price-intelligence.html",
+              "migration/public/market-intelligence.html",
+              "migration/public/apple-comparison.html",
+          ]:
+              parser = Scripts()
+              parser.feed(Path(page).read_text(encoding="utf-8"))
+              for index, code in enumerate(parser.parts):
+                  target = Path(f"/tmp/{Path(page).stem}-{index}.js")
+                  target.write_text(code, encoding="utf-8")
+                  subprocess.run(["node", "--check", str(target)], check=True)
+              print(f"Checked {page}: {len(parser.parts)} inline script(s)")
+          PY
       - name: Check whitespace errors
         run: git diff --check
