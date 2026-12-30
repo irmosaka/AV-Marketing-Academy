@@ -209,14 +209,17 @@ $("saveProduct").onclick=async()=>{if(!isAdmin)return toast("این عملیات
 async function importWorkbook(file){
  if(!isAdmin)throw Error("بارگذاری فایل فقط برای مدیران مجاز است.");
  const parsedDate=jalaliToISO($("importDate").value);if(!parsedDate)throw Error("تاریخ شمسی را به شکل ۱۴۰۵/۰۹/۲۵ وارد کنید.");
- const buf=await file.arrayBuffer();
- if(!crypto?.subtle)throw Error("مرورگر امکان بررسی شناسه امن فایل را ندارد؛ از مرورگر به‌روز استفاده کنید.");
- const digest=await crypto.subtle.digest("SHA-256",buf),fileHash=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
- const {data:duplicate,error:duplicateErr}=await sb.from("price_import_batches").select("id,file_name,source_date,uploaded_at").eq("file_sha256",fileHash).maybeSingle();
- if(duplicateErr)throw Error("بررسی تکراری بودن فایل ناموفق بود: "+duplicateErr.message);
- if(duplicate)throw Error("این فایل قبلاً ثبت شده است («"+duplicate.file_name+"»، تاریخ مبنا "+isoToJalali(duplicate.source_date)+"، بارگذاری "+new Date(duplicate.uploaded_at).toLocaleString("fa-IR")+"). بارگذاری مجدد متوقف شد.");
- const book=XLSX.read(buf,{type:"array",cellDates:false}),sheet=book.Sheets["Price Panel"];
+ const buf=await file.arrayBuffer(),book=XLSX.read(buf,{type:"array",cellDates:false}),sheet=book.Sheets["Price Panel"];
  if(!sheet)throw Error("شیت Price Panel در فایل پیدا نشد.");
+ if(!crypto?.subtle)throw Error("مرورگر امکان بررسی شناسه امن فایل را ندارد؛ از مرورگر به‌روز استفاده کنید.");
+ // Fingerprint the actual Price Panel cell content plus baseline date, not the
+ // filename or XLSX container bytes. Re-saving/renaming the same workbook
+ // therefore does not bypass duplicate detection.
+ const canonicalContent=JSON.stringify({source_date:parsedDate,sheet:XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null})});
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonicalContent)),fileHash=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
+ const {data:duplicate,error:duplicateErr}=await sb.from("price_import_batches").select("id,file_name,source_date,uploaded_at").eq("file_sha256",fileHash).maybeSingle();
+ if(duplicateErr)throw Error("برای فعال‌سازی تشخیص فایل تکراری، ابتدا فایل SQL «مدیریت فایل‌های مبنا» را در Supabase اجرا کنید. جزئیات: "+duplicateErr.message);
+ if(duplicate)throw Error("محتوای این فایل با تاریخ مبنای یکسان قبلاً ثبت شده است («"+duplicate.file_name+"»، تاریخ مبنا "+isoToJalali(duplicate.source_date)+"، بارگذاری "+new Date(duplicate.uploaded_at).toLocaleString("fa-IR")+"). بارگذاری مجدد متوقف شد.");
  const brandNames=["اسنوا","دوو","ایکس‌ویژن","TCL","جی‌پلاس","سام","توشیبا","هایسنس","JVC","سامسونگ","LG","Xiaomi","Sony"],brandMap=new Map(brands.map(b=>[b.name,b.id]));
  for(const name of brandNames){if(!brandMap.has(name)){const {data,error}=await sb.from("price_brands").upsert({name,created_by:user.id},{onConflict:"name"}).select().single();if(error)throw error;brandMap.set(name,data.id)}}
  const rows=[];
