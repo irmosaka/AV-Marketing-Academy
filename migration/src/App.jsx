@@ -221,7 +221,19 @@ function App() {
     }
     await loadSupply();notify(rows.length.toLocaleString("fa-IR")+" ردیف از فایل وارد شد.");
   };
-  const uploadSupplyImage=async(slot,file)=>{\n    if(!canManageSupplyChain)throw new Error("مجوز مدیریت تصاویر زنجیره تأمین ندارید.");\n    if(!file)throw new Error("فایلی انتخاب نشده است.");\n    if(!["image/webp","image/jpeg","image/png"].includes(file.type))throw new Error("فرمت مجاز تصویر WEBP، JPG یا PNG است.");\n    if(file.size>5*1024*1024)throw new Error("حجم تصویر نباید بیشتر از ۵ مگابایت باشد.");\n    const ext=file.type==="image/webp"?"webp":file.type==="image/png"?"png":"jpg";\n    const path=user.id+"/supply-chain/"+slot+"-"+crypto.randomUUID()+"."+ext;\n    const {error:up}=await supabase.storage.from("portal-media").upload(path,file,{upsert:false,contentType:file.type});if(up)throw up;\n    const publicUrl=supabase.storage.from("portal-media").getPublicUrl(path).data.publicUrl;\n    const {error}=await supabase.from("supply_chain_media").upsert({slot,title:SUPPLY_MEDIA_SLOTS.find(x=>x.id===slot)?.label||slot,file_path:path,public_url:publicUrl,uploaded_by:user.id,updated_at:new Date().toISOString()},{onConflict:"slot"});\n    if(error){await supabase.storage.from("portal-media").remove([path]);throw error;}\n    await loadSupply();notify("تصویر بخش زنجیره تأمین به‌روزرسانی شد.");\n  };\n  const changeSupplyStage=async(line,nextStage,note="")=>{
+  const uploadSupplyImage=async(slot,file)=>{
+    if(!canManageSupplyChain)throw new Error("مجوز مدیریت تصاویر زنجیره تأمین ندارید.");
+    if(!file)throw new Error("فایلی انتخاب نشده است.");
+    if(!["image/webp","image/jpeg","image/png"].includes(file.type))throw new Error("فرمت مجاز تصویر WEBP، JPG یا PNG است.");
+    if(file.size>5*1024*1024)throw new Error("حجم تصویر نباید بیشتر از ۵ مگابایت باشد.");
+    const ext=file.type==="image/webp"?"webp":file.type==="image/png"?"png":"jpg";
+    const path=user.id+"/supply-chain/"+slot+"-"+crypto.randomUUID()+"."+ext;
+    const {error:up}=await supabase.storage.from("portal-media").upload(path,file,{upsert:false,contentType:file.type});if(up)throw up;
+    const publicUrl=supabase.storage.from("portal-media").getPublicUrl(path).data.publicUrl;
+    const {error}=await supabase.from("supply_chain_media").upsert({slot,title:SUPPLY_MEDIA_SLOTS.find(x=>x.id===slot)?.label||slot,file_path:path,public_url:publicUrl,uploaded_by:user.id,updated_at:new Date().toISOString()},{onConflict:"slot"});
+    if(error){await supabase.storage.from("portal-media").remove([path]);throw error;}
+    await loadSupply();notify("تصویر بخش زنجیره تأمین به‌روزرسانی شد.");
+  };\n  const changeSupplyStage=async(line,nextStage,note="")=>{
     if(!canManageSupplyChain)throw new Error("مجوز تغییر مرحله ندارید.");
     if(line.stage===nextStage)return;
     const {error}=await supabase.from("supply_order_lines").update({stage:nextStage,updated_at:new Date().toISOString()}).eq("id",line.id);
@@ -364,6 +376,15 @@ const SUPPLY_STAGES=[
  {id:"inland_transport",label:"حمل داخلی",raw:""},
  {id:"delivered",label:"تحویل مقصد",raw:""}
 ];
+const SUPPLY_MEDIA_SLOTS=[
+ {id:"port",label:"بندر و پایانه کانتینری",hint:"کشتی، جرثقیل و کانتینر"},
+ {id:"sea",label:"حمل دریایی",hint:"نمای واقعی کشتی کانتینری در مسیر"},
+ {id:"air",label:"حمل هوایی",hint:"هواپیمای باری و عملیات بارگیری"},
+ {id:"inland",label:"حمل زمینی",hint:"کامیون و تریلر در مسیر"},
+ {id:"warehouse",label:"انبار و تحویل",hint:"انبار مدرن و لیفتراک"},
+ {id:"production",label:"تولید و کارخانه",hint:"خط تولید صنعتی و مونتاژ"},
+ {id:"customs",label:"گمرک و ترخیص",hint:"پایانه و عملیات ترخیص"}
+];
 const stageLabel=id=>SUPPLY_STAGES.find(s=>s.id===id)?.label||id||"نامشخص";
 
 function parseSupplyDelimited(text){
@@ -418,8 +439,9 @@ const SUPPLY_BASELINE={asOf:"۱۴۰۵/۰۹/۲۳",lines:43,units:202080,stages:[
  {id:"in_transit",label:"In way",lines:8,units:59000,share:"29.2%"},
  {id:"customs",label:"Customs",lines:1,units:1080,share:"0.5%"}
 ]};
-function SupplyChainDashboard({lines,history,loading,error,canManage,onRefresh,onAdd,onImport,onStage}){
+function SupplyChainDashboard({lines,history,media,loading,error,canManage,onRefresh,onAdd,onImport,onStage,onUploadImage}){
  const [filter,setFilter]=useState("all"),[query,setQuery]=useState(""),[showForm,setShowForm]=useState(false),[saving,setSaving]=useState(false),[formError,setFormError]=useState("");
+ const mediaBySlot=Object.fromEntries((media||[]).map(x=>[x.slot,x]));
  const usingBaseline=lines.length===0;
  const totalLines=usingBaseline?SUPPLY_BASELINE.lines:lines.length;
  const totalQty=usingBaseline?SUPPLY_BASELINE.units:lines.reduce((n,x)=>n+Number(x.quantity||0),0);
@@ -429,10 +451,11 @@ function SupplyChainDashboard({lines,history,loading,error,canManage,onRefresh,o
  const filtered=lines.filter(x=>(filter==="all"||x.stage===filter)&&[x.model_code,x.product_name,x.brand,x.supplier_name,x.order_reference].join(" ").toLowerCase().includes(query.toLowerCase()));
  const submit=async e=>{e.preventDefault();setSaving(true);setFormError("");try{const fd=new FormData(e.currentTarget);await onAdd(Object.fromEntries(fd.entries()));setShowForm(false)}catch(e){setFormError(e.message)}finally{setSaving(false)}};
  return <div className="supply-page">
-  <div className="supply-hero"><div><div className="eyebrow">AV INTELLIGENCE · SUPPLY CHAIN CONTROL TOWER</div><h1>کنترل‌تاور <em>زنجیره تأمین</em></h1><p>دید یکپارچه از سفارش تا تحویل؛ وضعیت‌ها، نقاط توقف و اقدام‌های بعدی در یک نگاه.</p><div className="supply-meta"><span className={usingBaseline?"snapshot-dot":"live-dot"}/>{usingBaseline?"نمایش مبنای اطلاعات ثبت‌شده در ۲۳ آذر ۱۴۰۵":"داده عملیاتی · "+lines.length.toLocaleString("fa-IR")+" ردیف"}</div></div><div className="supply-hero-mark"><span>SC</span><small>CONTROL<br/>TOWER</small></div></div>
+  <div className="supply-hero" style={mediaBySlot.port?.public_url?{backgroundImage:`linear-gradient(90deg,rgba(5,16,30,.94),rgba(7,22,39,.72) 58%,rgba(7,22,39,.35)),url("${mediaBySlot.port.public_url}")`}:undefined}><div><div className="eyebrow">AV INTELLIGENCE · SUPPLY CHAIN CONTROL TOWER</div><h1>کنترل‌تاور <em>زنجیره تأمین</em></h1><p>دید یکپارچه از سفارش تا تحویل؛ وضعیت‌ها، نقاط توقف و اقدام‌های بعدی در یک نگاه.</p><div className="supply-meta"><span className={usingBaseline?"snapshot-dot":"live-dot"}/>{usingBaseline?"نمایش مبنای اطلاعات ثبت‌شده در ۲۳ آذر ۱۴۰۵":"داده عملیاتی · "+lines.length.toLocaleString("fa-IR")+" ردیف"}</div></div><div className="supply-hero-mark"><span>SC</span><small>CONTROL<br/>TOWER</small></div></div>
   {error&&<div className="error-banner">{error}</div>}
   <div className="supply-toolbar"><div><div className="eyebrow">OPERATIONAL OVERVIEW</div><h2>نمای کلی عملیات</h2></div><div className="supply-actions"><button className="supply-ghost" onClick={onRefresh}>↻ به‌روزرسانی</button>{canManage&&<><label className="supply-import-button">ورود فایل CSV<input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const rows=parseSupplyDelimited(await file.text());if(window.confirm(rows.length.toLocaleString("fa-IR")+" ردیف شناسایی شد. وارد پایگاه داده شود؟"))await onImport(rows)}catch(err){alert(err.message)}finally{e.target.value=""}}}/></label><button className="supply-primary" onClick={()=>setShowForm(v=>!v)}>＋ ثبت ردیف سفارش</button></>}</div></div>
   {loading&&<div className="loading-line">در حال دریافت داده‌های زنجیره تأمین…</div>}
+  {canManage&&<section className="supply-media-manager"><div className="supply-panel-head"><div><div className="eyebrow">VISUAL ASSETS</div><h3>تصاویر واقعی زنجیره تأمین</h3><p className="supply-muted">تصاویر این بخش برای همه کاربران مجاز نمایش داده می‌شوند. بارگذاری جدید، تصویر قبلی همان جایگاه را جایگزین می‌کند.</p></div><span className="supply-media-spec">1920 × 1080 · WEBP / JPG</span></div><div className="supply-media-grid">{SUPPLY_MEDIA_SLOTS.map(slot=><label className="supply-media-slot" key={slot.id}><div><b>{slot.label}</b><small>{slot.hint}</small></div>{mediaBySlot[slot.id]?.public_url?<img src={mediaBySlot[slot.id].public_url} alt={slot.label}/>:<span className="supply-media-placeholder">تصویری بارگذاری نشده</span>}<span className="supply-media-action">{mediaBySlot[slot.id]?"جایگزینی تصویر":"بارگذاری تصویر"}<input type="file" accept=".webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{await onUploadImage(slot.id,file)}catch(err){alert(err.message||"بارگذاری تصویر ناموفق بود.")}finally{e.target.value=""}}}/></span></label>)}</div></section>}
   <div className="supply-kpis">
    <div className="supply-kpi"><small>کل ردیف سفارش</small><strong>{totalLines.toLocaleString("fa-IR")}</strong><span>Order lines</span></div>
    <div className="supply-kpi"><small>کل تعداد سفارش</small><strong>{totalQty.toLocaleString("fa-IR")}</strong><span>Units</span></div>
@@ -443,7 +466,7 @@ function SupplyChainDashboard({lines,history,loading,error,canManage,onRefresh,o
   <ModelStageFinder lines={lines}/>
   {usingBaseline&&<div className="supply-baseline"><div className="supply-baseline-head"><div><div className="eyebrow">SOURCE DATA</div><h3>مبنای فعلی داشبورد</h3><p>۴۳ ردیف اطلاعات اولیه؛ اعداد تجمیعی بر اساس داده‌ای که قبلاً ارائه شده است.</p></div><div className="baseline-total"><strong>{SUPPLY_BASELINE.units.toLocaleString("fa-IR")}</strong><small>واحد · {SUPPLY_BASELINE.lines.toLocaleString("fa-IR")} ردیف</small></div></div><div className="baseline-grid">{SUPPLY_BASELINE.stages.map(x=><div className="baseline-item" key={x.id}><span>{x.label}</span><b>{x.units.toLocaleString("fa-IR")}</b><small>{x.lines.toLocaleString("fa-IR")} ردیف · {x.share}</small></div>)}</div></div>}
   <div className="supply-panel shipment-overview"><div className="supply-panel-head"><div><div className="eyebrow">SHIPMENT OPERATIONS</div><h3>نمای عملیاتی محموله‌ها</h3><p className="supply-muted">هر کارت یک محموله یا گروه سفارش مرتبط است؛ برای دیدن جزئیات، کارت را باز کنید.</p></div><span className="route-legend"><i/> وضعیت ثبت‌شده</span></div>
-   {usingBaseline?<div className="shipment-data-empty"><b>جزئیات محموله‌ها در پایگاه داده ثبت نشده است.</b><p>اطلاعات مبنا فقط جمع‌های کل و وضعیت‌های تجمیعی را دارد؛ از آن نمی‌توان کد مدل، برند، تعداد هر محموله یا محل آن را استخراج کرد. برای نمایش کارت‌های واقعی، ردیف‌های تفکیکی باید وارد شوند.</p></div>:<div className="shipment-grid">{Object.values(lines.reduce((acc,line)=>{const key=line.shipment_reference||line.shipment_id||line.id;const k=String(key);if(!acc[k])acc[k]={key:k,reference:line.shipment_reference||line.order_reference||"بدون شماره محموله",items:[]};acc[k].items.push(line);return acc;},{})).map((ship,i)=><ShipmentCard key={ship.key} shipment={ship} index={i} onStage={onStage} canManage={canManage}/>)}</div>}
+   {usingBaseline?<div className="shipment-data-empty"><b>جزئیات محموله‌ها در پایگاه داده ثبت نشده است.</b><p>اطلاعات مبنا فقط جمع‌های کل و وضعیت‌های تجمیعی را دارد؛ از آن نمی‌توان کد مدل، برند، تعداد هر محموله یا محل آن را استخراج کرد. برای نمایش کارت‌های واقعی، ردیف‌های تفکیکی باید وارد شوند.</p></div>:<div className="shipment-grid">{Object.values(lines.reduce((acc,line)=>{const key=line.shipment_reference||line.shipment_id||line.id;const k=String(key);if(!acc[k])acc[k]={key:k,reference:line.shipment_reference||line.order_reference||"بدون شماره محموله",items:[]};acc[k].items.push(line);return acc;},{})).map((ship,i)=><ShipmentCard key={ship.key} shipment={ship} index={i} onStage={onStage} canManage={canManage} media={mediaBySlot}/>)}</div>}
    <div className="route-foot"><span>{usingBaseline?"تجمیع مبنای اولیه · ۴۳ ردیف":"هر کارت بر اساس شناسه محموله؛ ردیف بدون شناسه جداگانه نمایش داده می‌شود"}</span><span>«در حال حمل» فقط وضعیت عملیاتی است؛ موقعیت‌یابی یا رهگیری انجام نمی‌شود.</span></div>
   </div>
   {showForm&&<div className="supply-panel supply-form-panel"><div className="supply-panel-head"><div><div className="eyebrow">NEW ORDER LINE</div><h3>ثبت ردیف سفارش جدید</h3></div><button className="supply-ghost" onClick={()=>setShowForm(false)}>بستن ×</button></div>
@@ -507,11 +530,13 @@ function SupplyRoute({lines,baseline}){
  </section>;
 }
 
-function ShipmentCard({shipment,index,onStage,canManage}){
+function ShipmentCard({shipment,index,onStage,canManage,media}){
  const [open,setOpen]=useState(false);
  const items=shipment.items||[];
  const stages=[...new Set(items.map(x=>x.stage))];
  const stage=stages.length===1?SUPPLY_STAGES.find(x=>x.id===stages[0]):null;
+ const photoSlot=stage?.id==="in_transit"||stage?.id==="on_board"?"sea":stage?.id==="origin_yard"||stage?.id==="iran_port"?"port":stage?.id==="in_production"||stage?.id==="production_complete"?"production":stage?.id==="customs"||stage?.id==="released"?"customs":stage?.id==="inland_transport"?"inland":stage?.id==="delivered"?"warehouse":"port";
+ const photo=media?.[photoSlot]?.public_url;
  const total=items.reduce((n,x)=>n+Number(x.quantity||0),0);
  const brands=[...new Set(items.map(x=>x.brand).filter(Boolean))];
  const models=[...new Set(items.map(x=>x.model_code).filter(Boolean))];
@@ -526,14 +551,7 @@ function ShipmentCard({shipment,index,onStage,canManage}){
    <span className="shipment-chevron">{open?"−":"＋"}</span>
   </button>
   <div className={"shipment-scene scene-stage-"+(stage?.id||"unknown")}>
-   <div className="scene-sky"/><div className="scene-sun"/>
-   {stage?.id==="in_transit"||stage?.id==="on_board"?<><div className="scene-water"/><div className="scene-ship"><span/><i/><b/></div><div className="scene-waves"/><div className="scene-route-glow"/></>:null}
-   {stage?.id==="origin_yard"?<><div className="scene-dock"/><div className="scene-crane crane-a"/><div className="scene-crane crane-b"/><div className="scene-warehouse"><i/><i/><i/></div></>:null}
-   {stage?.id==="in_production"||stage?.id==="production_complete"?<><div className="scene-factory"><i/><i/><i/><b/></div><div className="scene-smoke"/></>:null}
-   {stage?.id==="customs"||stage?.id==="iran_port"||stage?.id==="released"?<><div className="scene-building"><b>گمرک / بندر</b><i/><i/><i/></div><div className="scene-barrier"/></>:null}
-   {stage?.id==="inland_transport"?<><div className="scene-road"/><div className="scene-truck"><b/><i/><i/></div></>:null}
-   {stage?.id==="delivered"?<><div className="scene-warehouse"/><div className="scene-home">⌂</div><div className="scene-check">✓</div></>:null}
-   {stage?.id==="awaiting_action"||stage?.id==="production_plan"?<><div className="scene-factory"><i/><i/><b/></div></>:null}
+   {photo?<img className="shipment-scene-photo" src={photo} alt={SUPPLY_MEDIA_SLOTS.find(x=>x.id===photoSlot)?.label||"تصویر زنجیره تأمین"}/>:<><div className="scene-sky"/><div className="scene-sun"/>{stage?.id==="in_transit"||stage?.id==="on_board"?<><div className="scene-water"/><div className="scene-ship"><span/><i/><b/></div><div className="scene-waves"/><div className="scene-route-glow"/></>:null}{stage?.id==="origin_yard"?<><div className="scene-dock"/><div className="scene-crane crane-a"/><div className="scene-crane crane-b"/><div className="scene-warehouse"><i/><i/><i/></div></>:null}{stage?.id==="in_production"||stage?.id==="production_complete"?<><div className="scene-factory"><i/><i/><i/><b/></div><div className="scene-smoke"/></>:null}{stage?.id==="customs"||stage?.id==="iran_port"||stage?.id==="released"?<><div className="scene-building"><b>گمرک / بندر</b><i/><i/><i/></div><div className="scene-barrier"/></>:null}{stage?.id==="inland_transport"?<><div className="scene-road"/><div className="scene-truck"><b/><i/><i/></div></>:null}{stage?.id==="delivered"?<><div className="scene-warehouse"/><div className="scene-home">⌂</div><div className="scene-check">✓</div></>:null}{stage?.id==="awaiting_action"||stage?.id==="production_plan"?<><div className="scene-factory"><i/><i/><b/></div></>:null}</>}
    <div className="scene-caption"><b>{stage?.label||"وضعیت ترکیبی / نامشخص"}</b><small>{location.join("، ")||"موقعیت ثبت نشده"}</small></div>
   </div>
   <div className="shipment-summary-grid">
