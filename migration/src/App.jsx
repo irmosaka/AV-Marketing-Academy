@@ -233,9 +233,11 @@ function App() {
     if(error)throw error;setModal(null);await refresh();notify("داشبورد ساخته شد.");
   };
 
+  const syncEmbeddedTheme=e=>e.currentTarget.contentWindow?.postMessage({type:"av-theme",theme:resolvedTheme},location.origin);
+  useEffect(()=>{const frame=document.querySelector(".price-intelligence-detail iframe");frame?.contentWindow?.postMessage({type:"av-theme",theme:resolvedTheme},location.origin)},[resolvedTheme,active]);
   if(!user)return <Auth onSignedIn={setUser}/>;
   const navClick=async key=>{if(key==="supply-chain"&&!canViewSupplyChain){notify("دسترسی مشاهده کنترل‌تاور برای حساب شما فعال نیست.");return;}setActive(key);setMobileNavOpen(false);setQuery("");if(key==="admin"&&isAdmin){try{await loadUsers()}catch(e){notify(e.message)}}};
-  const syncEmbeddedTheme=e=>e.currentTarget.contentWindow?.postMessage({type:"av-theme",theme:resolvedTheme},location.origin);\n  useEffect(()=>{const frame=document.querySelector(".price-intelligence-detail iframe");frame?.contentWindow?.postMessage({type:"av-theme",theme:resolvedTheme},location.origin)},[resolvedTheme,active]);\n  const editorModal=(article=null)=><ArticleEditor article={article} onSave={saveArticle} onClose={()=>setModal(null)} onUploadImage={file=>uploadMedia(file,"articles")}/>;
+  const editorModal=(article=null)=><ArticleEditor article={article} onSave={saveArticle} onClose={()=>setModal(null)} onUploadImage={file=>uploadMedia(file,"articles")}/>;
   const articleReader=a=><div className="reader"><img className="reader-cover" src={articleCover(a)} alt="" /><span className="topic-tag">{categories[a.category]||a.category}</span><h2>{a.title}</h2><p className="muted">{a.summary}</p><div className="reader-content">{/<[a-z][^>]*>/i.test(a.content_md||"")?<div dangerouslySetInnerHTML={{__html:sanitizeRichHtml(a.content_md)}}/>:<ReactMarkdown remarkPlugins={[remarkGfm]}>{a.content_md||"محتوایی ثبت نشده است."}</ReactMarkdown>}</div><div className="muted">آخرین به‌روزرسانی: {faDate(a.updated_at)}</div><div className="actions">
     {isStaff&&(isAdmin||(a.author_id===user.id&&["draft","review"].includes(a.status)))&&<Button onClick={()=>setModal({type:"edit",item:a})}>ویرایش</Button>}
     {isAdmin&&a.status!=="published"&&<Button variant="filled" onClick={()=>statusArticle(a,"published")}>انتشار</Button>}
