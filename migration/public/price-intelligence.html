@@ -115,7 +115,7 @@ async function openProductTrend(productId){
  $("trendSummary").innerHTML='<span class="trend-kpi">در حال خواندن تاریخچه…</span>';
  const {data:batches,error}=await sb.from("price_import_batches").select("id,file_name,source_date,uploaded_at").order("source_date",{ascending:true}).order("uploaded_at",{ascending:true}).limit(200);
  if(error){$("trendSummary").textContent="خواندن فایل‌های مبنا ناموفق بود: "+error.message;return;}
- trendBatches=batches||[];
+ trendBatches=(batches||[]).slice().sort((a,b)=>String(batchSourceDate(a)||a.source_date).localeCompare(String(batchSourceDate(b)||b.source_date))||new Date(a.uploaded_at)-new Date(b.uploaded_at));
  if(!trendBatches.length){$("trendBaseline").innerHTML='<option value="">فایلی ثبت نشده</option>';$("trendSummary").innerHTML='<span class="trend-kpi">هنوز فایل مبنایی بارگذاری نشده است.</span>';$("trendNote").textContent="برای ساخت روند تاریخی، ابتدا فایل Price Panel را با تاریخ واقعی بارگذاری کن.";return;}
  const picker=$("trendBaseline"),previous=picker.value;
  picker.innerHTML=trendBatches.map((b,i)=>'<option value="'+b.id+'">'+isoToJalali(batchSourceDate(b)||b.source_date)+' · '+esc(b.file_name||("فایل "+(i+1)))+'</option>').join("");
@@ -200,8 +200,8 @@ async function loadImportBatches(){
  if(error){meta.textContent="خطا در دریافت فایل‌ها";body.innerHTML='<tr><td colspan="7" class="empty">فهرست فایل‌ها دریافت نشد: '+esc(error.message)+'</td></tr>';return}
  meta.textContent=fmt((batches||[]).length)+" بارگذاری · حداکثر ۲۰۰ مورد اخیر";
  if(!batches?.length){body.innerHTML='<tr><td colspan="7" class="empty">هنوز فایلی بارگذاری نشده است.</td></tr>';return}
- const legacyKeys=new Map();(batches||[]).filter(b=>!b.file_sha256).forEach(b=>{const key=(b.file_name||"").trim().toLowerCase()+"|"+b.source_date;legacyKeys.set(key,(legacyKeys.get(key)||0)+1)});
- body.innerHTML=batches.map(b=>{const key=(b.file_name||"").trim().toLowerCase()+"|"+b.source_date,legacyDuplicate=!b.file_sha256&&(legacyKeys.get(key)||0)>1,status=b.file_sha256?esc(b.file_sha256.slice(0,12))+"…":legacyDuplicate?"نام و تاریخ تکراری · بررسی شود":"قدیمی · بدون شناسه";return '<tr><td class="brand-name">'+esc(b.file_name||"بدون نام")+'</td><td>'+isoToJalali(b.source_date)+'</td><td>'+new Date(b.uploaded_at).toLocaleString("fa-IR")+'</td><td>'+fmt(b.product_count||0)+'</td><td>'+fmt(b.price_count||0)+'</td><td><span class="sub">'+status+'</span></td><td><button class="danger-btn" type="button" data-delete-batch="'+b.id+'">حذف این بارگذاری</button></td></tr>'}).join("");
+ const legacyKeys=new Map();(batches||[]).filter(b=>!b.file_sha256).forEach(b=>{const key=(b.file_name||"").trim().toLowerCase()+"|"+(batchSourceDate(b)||b.source_date);legacyKeys.set(key,(legacyKeys.get(key)||0)+1)});
+ body.innerHTML=batches.map(b=>{const key=(b.file_name||"").trim().toLowerCase()+"|"+(batchSourceDate(b)||b.source_date),legacyDuplicate=!b.file_sha256&&(legacyKeys.get(key)||0)>1,status=b.file_sha256?esc(b.file_sha256.slice(0,12))+"…":legacyDuplicate?"نام و تاریخ تکراری · بررسی شود":"قدیمی · بدون شناسه";return '<tr><td class="brand-name">'+esc(b.file_name||"بدون نام")'+'</td><td>'+isoToJalali(batchSourceDate(b)||b.source_date)+'</td><td>'+new Date(b.uploaded_at).toLocaleString("fa-IR")+'</td><td>'+fmt(b.product_count||0)+'</td><td>'+fmt(b.price_count||0)+'</td><td><span class="sub">'+status+'</span></td><td><button class="danger-btn" type="button" data-delete-batch="'+b.id+'">حذف این بارگذاری</button></td></tr>'}).join("");
  body.querySelectorAll("[data-delete-batch]").forEach(btn=>btn.addEventListener("click",()=>deleteImportBatch(btn.dataset.deleteBatch)));
 }
 async function deleteImportBatch(batchId){
