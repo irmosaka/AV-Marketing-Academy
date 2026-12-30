@@ -41,7 +41,7 @@ using (
   public.current_academy_role() = 'admin'
   or exists (
     select 1 from public.profiles p
-    where p.id = auth.uid() and p.can_view_supply_chain = true
+    where p.id = auth.uid() and (p.can_view_supply_chain = true or p.can_manage_supply_chain = true)
   )
 );
 
