@@ -21,7 +21,7 @@
 <body>
 <div id="loginView" class="login hidden"><h2>ورود به AV Price Intelligence</h2><p class="login-note">برای مشاهده و ویرایش داشبورد، ابتدا از طریق پرتال اصلی وارد شوید. اگر نشست شما فعال نیست، از همین‌جا وارد شوید.</p><label>ایمیل سازمانی</label><input id="email" type="email" autocomplete="username"><label>رمز عبور</label><input id="password" type="password" autocomplete="current-password"><button id="loginBtn" class="btn" style="width:100%">ورود</button><p id="loginMsg" class="login-note"></p></div>
 <div id="app" class="wrap hidden">
-<header class="top"><div class="brand"><div class="mark">AV</div><div><b>PRICE INTELLIGENCE</b><small>COMPETITIVE PRICING · LIVE DATA</small></div></div><div class="top-actions"><span class="pill status live">همگام‌سازی زنده</span><span class="pill" id="profileChip">کاربر</span><button id="addProduct" class="btn ghost admin-only hidden">＋ محصول</button><button id="addBrand" class="btn ghost admin-only hidden">＋ برند</button><div class="import-control admin-only hidden"><label class="btn teal" for="excelFile">بارگذاری فایل قیمت</label><input id="excelFile" type="file" accept=".xlsx,.xls" class="hidden"><label class="import-date-label">تاریخ فایل (شمسی)<input id="importDate" type="text" inputmode="numeric" placeholder="۱۴۰۵/۰۹/۲۵"></label></div><button id="logout" class="btn ghost">خروج</button></div></header>
+<header class="top"><div class="brand"><div class="mark">AV</div><div><b>PRICE INTELLIGENCE</b><small>COMPETITIVE PRICING · LIVE DATA</small></div></div><div class="top-actions"><span class="pill status live">همگام‌سازی زنده</span><span class="pill" id="profileChip">کاربر</span><button id="addProduct" class="btn ghost admin-only hidden">＋ محصول</button><button id="addBrand" class="btn ghost admin-only hidden">＋ برند</button><div class="import-control price-upload-only hidden"><label class="btn teal" for="excelFile">بارگذاری فایل قیمت</label><input id="excelFile" type="file" accept=".xlsx,.xls" class="hidden"><label class="import-date-label">تاریخ فایل (شمسی)<input id="importDate" type="text" inputmode="numeric" placeholder="۱۴۰۵/۰۹/۲۵"></label></div><button id="logout" class="btn ghost">خروج</button></div></header>
 <section class="hero"><div><div class="eyebrow">MARKET & COMPANY PRICE MONITORING</div><h1>رصد هوشمند جایگاه قیمتی</h1><p>مقایسه زنده قیمت محصولات و رقبا در یک نمای مدیریتی یکپارچه</p></div><div><div class="hero-tag">واحد تمام قیمت‌ها: <b>ریال</b></div><div class="sub" id="updatedAt" style="margin-top:9px">در حال اتصال به داده‌ها…</div></div></section>
 <section class="filters"><div class="field"><label>فهرست قیمت</label><select id="listType"><option value="company">قیمت شرکت</option><option value="market">قیمت بازار</option></select></div><div class="field"><label>برند</label><select id="brandFilter"><option value="">همه برندها</option></select></div><div class="field"><label>سایز</label><select id="sizeFilter"><option value="">همه سایزها</option></select></div><div class="field"><label>فناوری پنل</label><select id="techFilter"><option value="">همه فناوری‌ها</option></select></div><div class="field"><label>جستجوی مدل</label><input id="search" placeholder="نام برند یا مدل…"></div><button id="clearFilters" class="btn ghost clear-filters" type="button">حذف فیلترها</button></section>
 <section class="stats"><div class="stat"><div class="k">میانگین قیمت ثبت‌شده</div><div id="avgPrice" class="v">—</div><div class="hint">ریال · بر اساس فیلترهای فعال</div></div><div class="stat"><div class="k">تعداد محصولات</div><div id="productCount" class="v">—</div><div class="hint">مدل‌های فعال</div></div><div class="stat"><div class="k">برندهای فعال</div><div id="brandCount" class="v">—</div><div class="hint">قابل توسعه و افزودن</div></div><div class="stat"><div class="k">قیمت‌های ثبت‌شده</div><div id="priceCount" class="v">—</div><div class="hint">شرکت و بازار</div></div></section>
@@ -38,7 +38,7 @@
 <script>
 (()=>{"use strict";
 const cfg=window.SUPABASE_CONFIG||{},sb=window.supabase?.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true}});if(!sb){document.getElementById("loginView").classList.remove("hidden");document.getElementById("loginMsg").textContent="تنظیمات Supabase در دسترس نیست." ;return}
-const $=id=>document.getElementById(id);let user=null,isAdmin=false,brands=[],products=[],entries=[],charts={},channel=null;
+const $=id=>document.getElementById(id);let user=null,isAdmin=false,canUploadPriceIndex=false,brands=[],products=[],entries=[],charts={},channel=null;
 const fmt=n=>n==null?"—":Number(n).toLocaleString("fa-IR",{maximumFractionDigits:0}),toast=s=>{$("toast").textContent=s;$("toast").classList.remove("hidden");setTimeout(()=>$("toast").classList.add("hidden"),3000)},num=v=>{if(v===""||v==null)return null;const n=Number(String(v).replace(/[٬,\s]/g,"").replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)));return Number.isFinite(n)&&n>=0?n:null};
 function showLoading(message="فایل در حال پردازش و همگام‌سازی اطلاعات است…"){$("loadingMessage").textContent=message;$("loadingOverlay").classList.remove("hidden")}
 function hideLoading(){$("loadingOverlay").classList.add("hidden")}
@@ -48,7 +48,16 @@ function jalaliToISO(value){const m=toLatinDigits(value).trim().match(/^([0-9]{4
 function isoToJalali(iso){if(!iso)return "—";const p=jalaliParts(new Date(iso+"T12:00:00Z"));return [p.y,p.m,p.d].map((v,i)=>String(v).padStart(i?2:4,"0")).join("/").replace(/[0-9]/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d])}
 function showLogin(msg=""){ $("loginView").classList.remove("hidden");$("app").classList.add("hidden");$("loginMsg").textContent=msg}
 function showApp(){ $("loginView").classList.add("hidden");$("app").classList.remove("hidden")}
-async function loadUserRole(){const {data,error}=await sb.rpc("is_price_intelligence_admin");isAdmin=!error&&data===true;document.querySelectorAll(".admin-only").forEach(el=>el.classList.toggle("hidden",!isAdmin));$("matrixEditHint").textContent=isAdmin?"مدیر: قیمت‌ها را مستقیماً ویرایش کنید؛ Enter یا خروج از فیلد برای ثبت.":"حالت فقط‌خواندنی؛ ویرایش اطلاعات فقط برای مدیران فعال است.";}
+async function loadUserRole(){
+ const [{data:adminData,error:adminError},{data:uploadData,error:uploadError}]=await Promise.all([
+  sb.rpc("is_price_intelligence_admin"),sb.rpc("is_price_index_uploader")
+ ]);
+ isAdmin=!adminError&&adminData===true;
+ canUploadPriceIndex=!uploadError&&uploadData===true;
+ document.querySelectorAll(".admin-only").forEach(el=>el.classList.toggle("hidden",!isAdmin));
+ document.querySelectorAll(".price-upload-only").forEach(el=>el.classList.toggle("hidden",!canUploadPriceIndex));
+ $("matrixEditHint").textContent=isAdmin?"مدیر: قیمت‌ها را مستقیماً ویرایش کنید؛ Enter یا خروج از فیلد برای ثبت.":"حالت فقط‌خواندنی؛ ویرایش اطلاعات فقط برای مدیران فعال است.";
+}
 async function start(){const {data,error}=await sb.auth.getSession();if(error||!data.session){showLogin();return}user=data.session.user;await loadUserRole();showApp();$("profileChip").textContent=(user.email||"کاربر")+(isAdmin?" · مدیر":" · مشاهده‌گر");await loadAll();subscribe()}
 $("loginBtn").onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)showLogin("ورود ناموفق بود: "+error.message);else start()};
 $("logout").onclick=()=>sb.auth.signOut();
@@ -276,7 +285,7 @@ function dateFromWorkbookFilename(filename){
  return match?match[1]+"/"+match[2]+"/"+match[3]:null;
 }
 async function importWorkbook(file){
- if(!isAdmin)throw Error("بارگذاری فایل فقط برای مدیران مجاز است.");
+ if(!canUploadPriceIndex)throw Error("مجوز بارگذاری لیست قیمت برای حساب شما فعال نیست.");
  const filenameDate=dateFromWorkbookFilename(file.name);
  if(filenameDate)$("importDate").value=filenameDate;
  const dateInput=filenameDate||normalizeDigits($("importDate").value);
@@ -293,7 +302,7 @@ async function importWorkbook(file){
  if(duplicateErr)throw Error("برای فعال‌سازی تشخیص فایل تکراری، ابتدا فایل SQL «مدیریت فایل‌های مبنا» را در Supabase اجرا کنید. جزئیات: "+duplicateErr.message);
  if(duplicate)throw Error("محتوای این فایل با تاریخ مبنای یکسان قبلاً ثبت شده است («"+duplicate.file_name+"»، تاریخ مبنا "+isoToJalali(duplicate.source_date)+"، بارگذاری "+new Date(duplicate.uploaded_at).toLocaleString("fa-IR")+"). بارگذاری مجدد متوقف شد.");
  const brandNames=["اسنوا","دوو","ایکس‌ویژن","TCL","جی‌پلاس","سام","توشیبا","هایسنس","JVC","سامسونگ","LG","Xiaomi","Sony"],brandMap=new Map(brands.map(b=>[b.name,b.id]));
- for(const name of brandNames){if(!brandMap.has(name)){const {data,error}=await sb.from("price_brands").upsert({name,created_by:user.id},{onConflict:"name"}).select().single();if(error)throw error;brandMap.set(name,data.id)}}
+ for(const name of brandNames){if(!brandMap.has(name)){const {data,error}=await sb.from("price_brands").insert({name,created_by:user.id}).select().single();if(error)throw error;brandMap.set(name,data.id)}}
  const rows=[];
  for(const [start,end,list_type] of [[7,35,"company"],[38,63,"market"]]){
   let size="",currentTech="";
@@ -312,7 +321,7 @@ async function importWorkbook(file){
  }
  const uniqueProducts=new Map();rows.forEach(x=>uniqueProducts.set([x.brand_id,x.model,x.size,x.technology].join("|"),x));
  const prod=[...uniqueProducts.values()].map(({brand_id,model,size,technology})=>({brand_id,model,size,technology,created_by:user.id}));
- for(let i=0;i<prod.length;i+=100){const {error}=await sb.from("price_products").upsert(prod.slice(i,i+100),{onConflict:"brand_id,model,size,technology"});if(error)throw error}
+ for(let i=0;i<prod.length;i+=100){const {error}=await sb.from("price_products").upsert(prod.slice(i,i+100),{onConflict:"brand_id,model,size,technology",ignoreDuplicates:true});if(error)throw error}
  const {data:all,error:fetchErr}=await sb.from("price_products").select("id,brand_id,model,size,technology");if(fetchErr)throw fetchErr;
  const ids=new Map(all.map(p=>[[p.brand_id,p.model,p.size,p.technology].join("|"),p.id]));
  const uniquePriceRows=new Map();rows.forEach(x=>{const productId=ids.get([x.brand_id,x.model,x.size,x.technology].join("|"));if(productId)uniquePriceRows.set(productId+"|"+x.list_type,{product_id:productId,list_type:x.list_type,amount:x.price,updated_by:user.id})});const priceRows=[...uniquePriceRows.values()];
