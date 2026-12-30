@@ -16,6 +16,7 @@
 @media(max-width:650px){.trend-card{padding:14px}.trend-head{flex-direction:column}.trend-chart{height:300px}.trend-controls,.trend-controls .field{width:100%;max-width:none}}.import-history-panel small{font-size:10px}.model-compare-head{align-items:flex-start}@media(max-width:700px){.import-control{width:100%;flex-wrap:wrap}.import-date-label{flex:1}.import-date-label input{flex:1;width:100%}.model-compare-controls,.model-compare-controls label,.model-compare-controls select{width:100%;min-width:0}.model-compare-head{flex-direction:column}}
 #app.wrap{max-width:none;width:100%;min-height:100vh}
  .danger-btn{border:1px solid #8e444b;background:#3a202a;color:#ffb6bc;border-radius:9px;padding:7px 11px;font-size:11px;white-space:nowrap}.danger-btn:hover{background:#572832;border-color:#d36b75}
+ .baseline-date-editor{display:flex;align-items:center;justify-content:center;gap:6px;min-width:190px}.baseline-date-input{width:125px;padding:7px 8px;text-align:center;font-size:11px;font-variant-numeric:tabular-nums}.baseline-save-btn{border:1px solid #287d77;background:#143d40;color:#8ce5d8;border-radius:8px;padding:7px 10px;font-size:11px;white-space:nowrap}.baseline-save-btn:disabled{opacity:.55;cursor:wait}
 </style></head>
 <body>
 <div id="loginView" class="login hidden"><h2>ورود به AV Price Intelligence</h2><p class="login-note">برای مشاهده و ویرایش داشبورد، ابتدا از طریق پرتال اصلی وارد شوید. اگر نشست شما فعال نیست، از همین‌جا وارد شوید.</p><label>ایمیل سازمانی</label><input id="email" type="email" autocomplete="username"><label>رمز عبور</label><input id="password" type="password" autocomplete="current-password"><button id="loginBtn" class="btn" style="width:100%">ورود</button><p id="loginMsg" class="login-note"></p></div>
@@ -103,8 +104,11 @@ function renderModelComparison(){
 async function savePrice(el){if(!isAdmin){toast("ویرایش فقط برای مدیران مجاز است.");await loadAll();return}const amount=num(el.value),id=el.dataset.id,list=el.dataset.list,old=entries.find(e=>e.product_id===id&&e.list_type===list)?.amount??null;if(amount===old)return;if(el.value.trim()!==""&&amount===null){toast("قیمت باید عدد مثبت باشد.");el.value=old??"";return}const {error}=await sb.from("price_entries").upsert({product_id:id,list_type:list,amount,updated_by:user.id,source_batch_id:null},{onConflict:"product_id,list_type"});if(error){toast("ثبت قیمت ناموفق بود: "+error.message);el.value=old??"";return}await loadAll();toast("قیمت ثبت شد و برای کاربران آنلاین همگام‌سازی می‌شود.")}
 
 function batchSourceDate(batch){
+ // The persisted source_date is the administrator-approved baseline date.
+ // Filename parsing is only a fallback for legacy rows with no source_date.
+ if(batch?.source_date)return batch.source_date;
  const fromName=dateFromWorkbookFilename(batch?.file_name||"");
- return fromName?jalaliToISO(fromName):(batch?.source_date||null);
+ return fromName?jalaliToISO(fromName):null;
 }
 let trendChart=null,trendBatches=[];
 function closeProductTrend(){ $("trendModal").classList.remove("open");if(trendChart){trendChart.destroy();trendChart=null;} }
@@ -201,8 +205,24 @@ async function loadImportBatches(){
  meta.textContent=fmt((batches||[]).length)+" بارگذاری · حداکثر ۲۰۰ مورد اخیر";
  if(!batches?.length){body.innerHTML='<tr><td colspan="7" class="empty">هنوز فایلی بارگذاری نشده است.</td></tr>';return}
  const legacyKeys=new Map();(batches||[]).filter(b=>!b.file_sha256).forEach(b=>{const key=(b.file_name||"").trim().toLowerCase()+"|"+(batchSourceDate(b)||b.source_date);legacyKeys.set(key,(legacyKeys.get(key)||0)+1)});
- body.innerHTML=batches.map(b=>{const key=(b.file_name||"").trim().toLowerCase()+"|"+(batchSourceDate(b)||b.source_date),legacyDuplicate=!b.file_sha256&&(legacyKeys.get(key)||0)>1,status=b.file_sha256?esc(b.file_sha256.slice(0,12))+"…":legacyDuplicate?"نام و تاریخ تکراری · بررسی شود":"قدیمی · بدون شناسه";return '<tr><td class="brand-name">'+esc(b.file_name||"بدون نام")'+'</td><td>'+isoToJalali(batchSourceDate(b)||b.source_date)+'</td><td>'+new Date(b.uploaded_at).toLocaleString("fa-IR")+'</td><td>'+fmt(b.product_count||0)+'</td><td>'+fmt(b.price_count||0)+'</td><td><span class="sub">'+status+'</span></td><td><button class="danger-btn" type="button" data-delete-batch="'+b.id+'">حذف این بارگذاری</button></td></tr>'}).join("");
+ body.innerHTML=batches.map(b=>{const key=(b.file_name||"").trim().toLowerCase()+"|"+(batchSourceDate(b)||b.source_date),legacyDuplicate=!b.file_sha256&&(legacyKeys.get(key)||0)>1,status=b.file_sha256?esc(b.file_sha256.slice(0,12))+"…":legacyDuplicate?"نام و تاریخ تکراری · بررسی شود":"قدیمی · بدون شناسه";return '<tr><td class="brand-name">'+esc(b.file_name||"بدون نام")+'</td><td><div class="baseline-date-editor"><input class="baseline-date-input" type="text" inputmode="numeric" aria-label="تاریخ مبنا" data-baseline-date="'+b.id+'" value="'+esc(isoToJalali(batchSourceDate(b)||b.source_date))+'"><button class="baseline-save-btn" type="button" data-save-baseline="'+b.id+'">ثبت</button></div></td><td>'+new Date(b.uploaded_at).toLocaleString("fa-IR")+'</td><td>'+fmt(b.product_count||0)+'</td><td>'+fmt(b.price_count||0)+'</td><td><span class="sub">'+status+'</span></td><td><button class="danger-btn" type="button" data-delete-batch="'+b.id+'">حذف این بارگذاری</button></td></tr>'}).join("");
+ body.querySelectorAll("[data-save-baseline]").forEach(btn=>btn.addEventListener("click",()=>saveImportBatchDate(btn.dataset.saveBaseline)));
  body.querySelectorAll("[data-delete-batch]").forEach(btn=>btn.addEventListener("click",()=>deleteImportBatch(btn.dataset.deleteBatch)));
+}
+async function saveImportBatchDate(batchId){
+ if(!isAdmin)return toast("ویرایش تاریخ مبنا فقط برای مدیران مجاز است.");
+ const input=$("importBatchesRows").querySelector('[data-baseline-date="'+batchId+'"]');
+ if(!input)return;
+ const iso=jalaliToISO(input.value);
+ if(!iso)return toast("تاریخ نامعتبر است؛ تاریخ شمسی را به شکل ۱۴۰۵/۱۰/۰۵ وارد کن.");
+ const btn=$("importBatchesRows").querySelector('[data-save-baseline="'+batchId+'"]');
+ if(btn){btn.disabled=true;btn.textContent="…";}
+ const {data,error}=await sb.from("price_import_batches").update({source_date:iso}).eq("id",batchId).select("id,source_date").single();
+ if(btn){btn.disabled=false;btn.textContent="ثبت";}
+ if(error){toast("اصلاح تاریخ ذخیره نشد: "+error.message);return;}
+ if(!data){toast("رکورد فایل پیدا نشد؛ تاریخ تغییر نکرد.");return;}
+ toast("تاریخ مبنای فایل اصلاح شد؛ زمان بارگذاری دست‌نخورده باقی ماند.");
+ await loadImportBatches();
 }
 async function deleteImportBatch(batchId){
  if(!isAdmin)return toast("حذف فایل فقط برای مدیران مجاز است.");
