@@ -7,6 +7,20 @@
 
 begin;
 
+do $
+begin
+  if to_regclass('public.market_products') is null then
+    raise exception 'ابتدا supabase-market-intelligence-migration.sql را اجرا کنید.';
+  end if;
+  if to_regprocedure('public.is_price_index_uploader()') is null then
+    raise exception 'ابتدا supabase-price-index-upload-permissions.sql را اجرا کنید.';
+  end if;
+  if to_regclass('public.profiles') is null then
+    raise exception 'جدول profiles پیدا نشد؛ مهاجرت پایه سامانه را بررسی کنید.';
+  end if;
+end;
+$;
+
 -- Permit trusted staff to upload standalone interactive HTML documents.
 update storage.buckets
 set allowed_mime_types = (
