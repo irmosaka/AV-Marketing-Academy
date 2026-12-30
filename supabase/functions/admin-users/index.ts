@@ -156,6 +156,67 @@ Deno.serve(async (req) => {
     }
 
     // --------------------------------------------------
+    // 4. TRIGGER MARKET DATA COLLECTION (ADMIN ONLY)
+    // --------------------------------------------------
+    if (body.action === "refresh_market_data") {
+      stage = "refresh_market_data";
+      const githubToken = Deno.env.get("MARKET_GITHUB_TOKEN");
+      if (!githubToken) {
+        return jsonResponse({
+          error: "اتصال اجرای جمع‌آوری تنظیم نشده است. مدیر سامانه باید کلید MARKET_GITHUB_TOKEN را در Secrets تابع ثبت کند.",
+        }, 503, origin);
+      }
+
+      const headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": `Bearer ${githubToken}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "AV-Marketing-Academy",
+      };
+
+      const runsResponse = await fetch(
+        "https://api.github.com/repos/irmosaka/AV-Marketing-Academy/actions/runs?branch=main&status=in_progress&per_page=20",
+        { headers },
+      );
+      if (!runsResponse.ok) {
+        const detail = await runsResponse.text();
+        console.error("Market collection status lookup failed:", runsResponse.status, detail);
+        return jsonResponse({ error: "وضعیت اجرای قبلی قابل بررسی نیست؛ کمی بعد دوباره تلاش کنید." }, 502, origin);
+      }
+      const runsPayload = await runsResponse.json();
+      const activeRun = (runsPayload.workflow_runs ?? []).find(
+        (run: any) => run.name === "AV Market Intelligence collection",
+      );
+      if (activeRun) {
+        return jsonResponse({
+          success: true,
+          already_running: true,
+          run_url: activeRun.html_url,
+          message: "Market data collection is already running.",
+        }, 200, origin);
+      }
+
+      const dispatchResponse = await fetch(
+        "https://api.github.com/repos/irmosaka/AV-Marketing-Academy/actions/workflows/market-intelligence.yml/dispatches",
+        {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ ref: "main", inputs: { collect: "both" } }),
+        },
+      );
+      if (!dispatchResponse.ok) {
+        const detail = await dispatchResponse.text();
+        console.error("Market collection dispatch failed:", dispatchResponse.status, detail);
+        return jsonResponse({ error: "ارسال فرمان جمع‌آوری به GitHub ناموفق بود؛ سطح دسترسی کلید را بررسی کنید." }, 502, origin);
+      }
+      return jsonResponse({
+        success: true,
+        already_running: false,
+        message: "Market data collection has been queued.",
+      }, 202, origin);
+    }
+
+    // --------------------------------------------------
     // 4. LIST USERS
     // --------------------------------------------------
 
