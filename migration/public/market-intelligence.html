@@ -8,7 +8,7 @@
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand"><div class="mark">AV</div><div><div class="eyebrow">MARKET INTELLIGENCE · PRODUCT & PRICE</div><h1>هوشمندی بازار محصولات صوتی، تصویری و دیجیتال</h1><div class="muted">پایش قیمت، روند تاریخی و امتیاز مصرف‌کننده در منابع بازار</div></div></div><div id="status" class="status">در حال اتصال…</div></header>
 <section class="hero"><div><div class="eyebrow">PRICE & REPUTATION TRACKING</div><h2>نبض واقعی بازار، در گذر زمان</h2><p>قیمت‌ها به تومان؛ تاریخچه فقط بر اساس مشاهدات ثبت‌شده و بدون برآورد یا ساخت داده.</p></div><div class="unit">واحد نمایش: <b>تومان</b></div></section>
-<section class="filters"><input id="q" placeholder="جست‌وجوی نام، برند یا مدل…"><select id="category"><option value="">همه دسته‌ها</option><option value="tv">تلویزیون</option><option value="audio">صوتی</option><option value="monitor">مانیتور</option><option value="digital">دیجیتال</option></select><select id="source"><option value="">همه منابع</option><option value="digikala">دیجی‌کالا</option><option value="torob">ترب</option><option value="technolife">تکنولایف</option><option value="company">قیمت شرکت</option><option value="manual">ثبت دستی</option><option value="legacy_catalog">کاتالوگ اولیه</option></select><select id="brand"><option value="">همه برندها</option></select><button class="btn" id="refresh">به‌روزرسانی</button></section>
+<section class="filters"><input id="q" placeholder="جست‌وجوی نام، برند یا مدل…"><select id="category"><option value="">همه دسته‌ها</option><option value="tv">تلویزیون</option><option value="audio">صوتی</option><option value="monitor">مانیتور</option><option value="digital">دیجیتال</option></select><select id="source"><option value="">همه منابع</option><option value="digikala">دیجی‌کالا</option><option value="torob">ترب</option><option value="technolife">تکنولایف</option><option value="company">قیمت شرکت</option><option value="manual">ثبت دستی</option><option value="legacy_catalog">کاتالوگ اولیه</option></select><select id="brand"><option value="">همه برندها</option></select><button class="btn" id="refresh">بارگذاری مجدد داده‌های ذخیره‌شده</button><button class="btn" id="collectNow" style="background:linear-gradient(135deg,#168f91,#22b9a7)">دریافت داده جدید</button></section>
 <details class="add-panel"><summary>＋ افزودن محصول به کاتالوگ بازار</summary><form id="addProductForm"><div class="add-grid">
 <label>نام محصول *<input name="name" required maxlength="160" placeholder="مثلاً تلویزیون هوشمند ۵۵ اینچ"></label>
 <label>برند<input name="brand" maxlength="80" placeholder="Snowa / Daewoo / TCL"></label>
@@ -86,13 +86,35 @@ const sources=['digikala','torob','technolife','company','manual','legacy_catalo
 const palette=['#65a4ff','#42d4c7','#e7b75d','#a98af4','#f18c9b','#8fa5c2'];
 const series=sources.map((s,i)=>({s,label:labels[s],color:palette[i],rows:obs.filter(x=>x.product_id===id&&x.source===s&&priceOf(x)!=null).sort((a,b)=>new Date(a.observed_at)-new Date(b.observed_at))})).filter(x=>x.rows.length);
 const timeline=[...new Set(series.flatMap(x=>x.rows.map(r=>r.observed_at)))].sort((a,b)=>new Date(a)-new Date(b));
-const datasets=series.map(x=>({label:x.label,data:timeline.map(t=>{const point=x.rows.find(r=>r.observed_at===t);return point?priceOf(point):null}),borderColor:x.color,backgroundColor:'transparent',tension:.22,pointRadius:3,spanGaps:false}));
+const datasets=series.map(x=>({label:x.label,data:timeline.map(t=>{const point=x.rows.find(r=>r.observed_at===t);return point?priceOf(point):null}),borderColor:x.color,backgroundColor:'transparent',tension:.22,pointRadius:3,spanGaps:true}));
 priceChart=new Chart(ctx,{type:'line',data:{labels:timeline.map(date),datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'nearest',intersect:false},scales:{x:{ticks:{color:'#91a6bf',maxTicksLimit:8},grid:{color:'#263b55'}},y:{ticks:{color:'#91a6bf',callback:v=>Number(v).toLocaleString('fa-IR')},grid:{color:'#263b55'},title:{display:true,text:'تومان',color:'#91a6bf'}}},plugins:{legend:{labels:{color:'#c6d7ea',font:{family:'Vazirmatn'}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fa(c.parsed.y)+' تومان'}}}}});
 }
 function drawRatings(rows){const ids=new Set(rows.map(x=>x.product_id));const latest=obs.filter(x=>ids.has(x.product_id)&&x.product_rating!=null).sort((a,b)=>new Date(b.observed_at)-new Date(a.observed_at));const seen=new Set(),data=[];for(const x of latest){if(seen.has(x.product_id+'|'+x.source))continue;seen.add(x.product_id+'|'+x.source);const p=products.find(p=>p.id===x.product_id);data.push({label:(p?.brand||'')+' '+(p?.model||p?.name||''),rating:Number(x.product_rating),source:src[x.source]||x.source,count:x.rating_count??x.review_count})}
 const ctx=document.getElementById('ratingChart');if(ratingChart)ratingChart.destroy();ratingChart=new Chart(ctx,{type:'bar',data:{labels:data.slice(0,12).map(x=>x.label+' · '+x.source),datasets:[{label:'امتیاز',data:data.slice(0,12).map(x=>x.rating),backgroundColor:'#6ba6ff',borderRadius:7}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,scales:{x:{beginAtZero:true,ticks:{color:'#91a6bf'},grid:{color:'#263b55'}},y:{ticks:{color:'#c8d8ea',font:{family:'Vazirmatn',size:10}},grid:{display:false}}},plugins:{legend:{display:false},tooltip:{callbacks:{afterLabel:c=>{const x=data[c.dataIndex];return 'منبع: '+x.source+' · تعداد رأی: '+(x.count??'نامشخص')}}}}}});
 document.getElementById('ratingNote').textContent=data.length? 'نمایش آخرین امتیاز ثبت‌شده؛ مقیاس‌ها ممکن است بین منابع متفاوت باشند.':'هنوز هیچ امتیازی در مشاهدات ذخیره نشده است.'}
-document.getElementById('refresh').addEventListener('click',load);document.getElementById('addProductForm').addEventListener('submit',addProduct);['q','category','source','brand'].forEach(id=>document.getElementById(id).addEventListener(id==='q'?'input':'change',render));document.getElementById('trendProduct').addEventListener('change',drawPrice);
+document.getElementById('refresh').addEventListener('click',load);
+document.getElementById('collectNow').addEventListener('click',async()=>{
+ const button=document.getElementById('collectNow');
+ const oldLabel=button.textContent;
+ button.disabled=true;button.textContent='در حال ارسال درخواست…';
+ try{
+  const {data:{session},error:sessionError}=await db.auth.getSession();
+  if(sessionError)throw sessionError;
+  if(!session?.access_token)throw new Error('نشست ورود معتبر نیست؛ دوباره وارد پرتال شوید.');
+  const response=await fetch(cfg.url+'/functions/v1/admin-users',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','apikey':cfg.anonKey,'Authorization':'Bearer '+session.access_token},
+   body:JSON.stringify({action:'refresh_market_data'})
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||'اجرای جمع‌آوری ناموفق بود.');
+  status.textContent=result.already_running?'فرآیند جمع‌آوری از قبل در حال اجراست.':'درخواست جمع‌آوری ثبت شد؛ پس از پایان اجرا، داده‌های جدید را بارگذاری کنید.';
+  button.textContent=result.already_running?'جمع‌آوری در حال اجراست':'درخواست ثبت شد';
+ }catch(err){
+  status.textContent='خطا در دریافت داده جدید: '+(err.message||err);
+  button.textContent=oldLabel;button.disabled=false;
+ }
+});document.getElementById('addProductForm').addEventListener('submit',addProduct);['q','category','source','brand'].forEach(id=>document.getElementById(id).addEventListener(id==='q'?'input':'change',render));document.getElementById('trendProduct').addEventListener('change',drawPrice);
 await load();
 })();
 </script></body></html>
