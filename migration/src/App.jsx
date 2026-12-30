@@ -82,7 +82,7 @@ function App() {
     if(!supabase||!u)return;setLoading(true);setError("");
     try{
       const [{data:p,error:pe},{data:a,error:ae},{data:d,error:de},{data:docs,error:de2}]=await Promise.all([
-        (async()=>{let result=await supabase.from("profiles").select("display_name,job_title,department,avatar_url,theme_preference,role,can_view_supply_chain,can_manage_supply_chain").eq("id",u.id).maybeSingle();if(result.error)result=await supabase.from("profiles").select("display_name,role,can_view_supply_chain,can_manage_supply_chain").eq("id",u.id).maybeSingle();return result;})(),
+        (async()=>{let result=await supabase.from("profiles").select("display_name,job_title,department,avatar_url,theme_preference,role,can_view_supply_chain,can_manage_supply_chain,can_upload_price_index").eq("id",u.id).maybeSingle();if(result.error)result=await supabase.from("profiles").select("display_name,role,can_view_supply_chain,can_manage_supply_chain,can_upload_price_index").eq("id",u.id).maybeSingle();return result;})(),
         (()=>{let q=supabase.from("articles").select("*");return q.order("created_at",{ascending:false})})(),
         supabase.from("dashboards").select("id,title,description,category,layout_config,is_published,confidentiality,updated_at").order("updated_at",{ascending:false}),
         supabase.from("documents").select("id,title,description,file_name,file_path,mime_type,category,created_at").eq("status","published").order("created_at",{ascending:false})
@@ -161,7 +161,8 @@ function App() {
     const {data,error}=await supabase.functions.invoke("admin-users",{body:{
       action:"invite",email:form.email,
       can_view_supply_chain:!!form.can_view_supply_chain,
-      can_manage_supply_chain:!!form.can_manage_supply_chain
+      can_manage_supply_chain:!!form.can_manage_supply_chain,
+      can_upload_price_index:!!form.can_upload_price_index
     }});
     if(error){
       // Edge Function HTTP errors carry the useful JSON response in error.context.
@@ -178,13 +179,16 @@ function App() {
     if(data?.error)throw new Error(data.error);
     await loadUsers();setModal(null);notify("دعوت‌نامه ارسال شد.");
   };
-  const saveSupplyPermissions=async(id,canView,canManage)=>{
+  const saveSupplyPermissions=async(id,canView,canManage,canUploadPriceIndex)=>{
     if(canManage&&!canView)throw new Error("مجوز مدیریت پایپ مستلزم مجوز مشاهده است.");
-    const {error}=await supabase.rpc("set_supply_chain_permissions",{
-      p_user_id:id,p_can_view:canView,p_can_manage:canManage
-    });
-    if(error)throw error;
-    await loadUsers();notify("مجوزهای پایپ ذخیره شد.");
+    const {data,error}=await supabase.functions.invoke("admin-users",{body:{
+      action:"set_permissions",user_id:id,
+      can_view_supply_chain:canView,
+      can_manage_supply_chain:canManage,
+      can_upload_price_index:canUploadPriceIndex
+    }});
+    if(error)throw error;if(data?.error)throw new Error(data.error);
+    await loadUsers();notify("مجوزهای کاربر ذخیره شد.");
   };
   const loadSupply=useCallback(async()=>{
     if(!supabase||!canViewSupplyChain)return;
@@ -259,7 +263,7 @@ function App() {
     if(active==="supply-chain")return canViewSupplyChain?<SupplyChainDashboard lines={supplyLines} history={supplyHistory} loading={supplyLoading} error={supplyError} canManage={canManageSupplyChain} onRefresh={loadSupply} onAdd={addSupplyLine} onImport={importSupplyRows} onStage={changeSupplyStage}/>:<Empty text="دسترسی مشاهده این بخش برای حساب شما فعال نیست."/>;
     if(active==="profile")return <ProfileSettings profile={profile||{}} user={user} theme={theme} onThemeChange={changeTheme} onSave={saveProfile} onUploadAvatar={file=>uploadMedia(file,"avatars")}/>;
     if(active==="documents")return <><div className="section-head"><div><div className="eyebrow">DOCUMENT CENTER</div><h2>مرکز اسناد</h2><p>فایل‌ها و مستندات سازمانی</p></div>{isStaff&&<Button variant="filled" onClick={()=>setModal({type:"upload"})}>＋ بارگذاری سند</Button>}</div><div className="document-list">{documents.map(d=><Glass className="document-row" key={d.id}><div><b>{d.title}</b><small>{d.file_name} · {faDate(d.created_at)}</small></div><Button onClick={()=>downloadDoc(d)}>دریافت فایل</Button></Glass>)}</div>{!documents.length&&<Empty text="سندی برای نمایش وجود ندارد."/ >}</>;
-    if(active==="admin"&&isAdmin)return <><div className="section-head"><div><div className="eyebrow">ADMINISTRATION</div><h2>مدیریت کاربران</h2><p>دعوت کاربر و تعیین سطح دسترسی</p></div><Button variant="filled" onClick={()=>setModal({type:"invite"})}>＋ دعوت کاربر</Button></div><div className="table-wrap"><table><thead><tr><th>نام</th><th>ایمیل</th><th>نقش</th><th>وضعیت</th><th>آخرین ورود</th><th>مجوز مشاهده پایپ</th><th>مجوز مدیریت پایپ</th><th>ذخیره نقش</th><th>ذخیره مجوزها</th><th>عملیات</th></tr></thead><tbody>{users.map(u=><UserRow key={u.id} user={u} current={user.id} onSave={saveRole} onPermissionsSave={saveSupplyPermissions} onDelete={deleteUser} onResetPassword={u=>setModal({type:"reset-password",item:u})}/>)}</tbody></table></div>{!users.length&&<Empty text="کاربری برای نمایش وجود ندارد."/ >}</>;
+    if(active==="admin"&&isAdmin)return <><div className="section-head"><div><div className="eyebrow">ADMINISTRATION</div><h2>مدیریت کاربران</h2><p>دعوت کاربر و تعیین سطح دسترسی</p></div><Button variant="filled" onClick={()=>setModal({type:"invite"})}>＋ دعوت کاربر</Button></div><div className="table-wrap"><table><thead><tr><th>نام</th><th>ایمیل</th><th>نقش</th><th>وضعیت</th><th>آخرین ورود</th><th>مجوز مشاهده پایپ</th><th>مجوز مدیریت پایپ</th><th>بارگذاری لیست قیمت</th><th>ذخیره نقش</th><th>ذخیره مجوزها</th><th>عملیات</th></tr></thead><tbody>{users.map(u=><UserRow key={u.id} user={u} current={user.id} onSave={saveRole} onPermissionsSave={saveSupplyPermissions} onDelete={deleteUser} onResetPassword={u=>setModal({type:"reset-password",item:u})}/>)}</tbody></table></div>{!users.length&&<Empty text="کاربری برای نمایش وجود ندارد."/ >}</>;
     const stageGroups = [
       {label:"تولید",keys:["production_plan","in_production","production_complete"],icon:"🏭"},
       {label:"بارگیری",keys:["origin_yard"],icon:"📦"},
@@ -624,12 +628,13 @@ function ArticleEditor({article,onSave,onClose,onUploadImage}){
 }
 function UploadForm({onSave}){const [title,setTitle]=useState(""),[description,setDescription]=useState(""),[file,setFile]=useState(null),[err,setErr]=useState(""),[busy,setBusy]=useState(false);return <form className="editor-form" onSubmit={async e=>{e.preventDefault();setBusy(true);try{await onSave({title,description,file})}catch(e){setErr(e.message)}finally{setBusy(false)}}}><label>عنوان سند</label><input value={title} onChange={e=>setTitle(e.target.value)} required/><label>توضیحات</label><textarea value={description} onChange={e=>setDescription(e.target.value)}/><label>فایل</label><input type="file" onChange={e=>setFile(e.target.files?.[0])} required accept=".pdf,.xlsx,.xls,.docx,.doc,.pptx,.ppt,.csv,.png,.jpg,.jpeg,.webp"/>{err&&<p className="form-error">{err}</p>}<Button variant="filled" type="submit" loading={busy}>بارگذاری و ثبت</Button></form>}
 function InviteForm({onSave}){
- const [email,setEmail]=useState(""),[canView,setCanView]=useState(false),[canManage,setCanManage]=useState(false),[err,setErr]=useState(""),[busy,setBusy]=useState(false);
- return <form className="editor-form" onSubmit={async e=>{e.preventDefault();setBusy(true);setErr("");try{await onSave({email:email.trim().toLowerCase(),can_view_supply_chain:canView,can_manage_supply_chain:canManage})}catch(e){setErr(e.message)}finally{setBusy(false)}}}>
+ const [email,setEmail]=useState(""),[canView,setCanView]=useState(false),[canManage,setCanManage]=useState(false),[canUploadPriceIndex,setCanUploadPriceIndex]=useState(false),[err,setErr]=useState(""),[busy,setBusy]=useState(false);
+ return <form className="editor-form" onSubmit={async e=>{e.preventDefault();setBusy(true);setErr("");try{await onSave({email:email.trim().toLowerCase(),can_view_supply_chain:canView,can_manage_supply_chain:canManage,can_upload_price_index:canUploadPriceIndex})}catch(e){setErr(e.message)}finally{setBusy(false)}}}>
  <p className="muted">دعوت‌نامه برای کاربر ارسال می‌شود و خودش رمز عبورش را تعیین می‌کند. نقش آموزشی کاربر مستقل از مجوزهای پایپ است.</p>
  <label>ایمیل سازمانی</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/>
  <label className="inline-check"><input type="checkbox" checked={canView} onChange={e=>{setCanView(e.target.checked);if(!e.target.checked)setCanManage(false)}}/> اجازه مشاهده داشبورد زنجیره تأمین</label>
  <label className="inline-check"><input type="checkbox" checked={canManage} disabled={!canView} onChange={e=>setCanManage(e.target.checked)}/> اجازه ثبت و ویرایش اطلاعات زنجیره تأمین</label>
+ <label className="inline-check"><input type="checkbox" checked={canUploadPriceIndex} onChange={e=>setCanUploadPriceIndex(e.target.checked)}/> اجازه بارگذاری لیست قیمت (Price Index)</label>
  {err&&<p className="form-error">{err}</p>}<Button variant="filled" type="submit" loading={busy}>ارسال دعوت‌نامه</Button></form>
 }
 function DashboardForm({onSave}){const [title,setTitle]=useState(""),[description,setDescription]=useState(""),[category,setCategory]=useState("tv"),[confidentiality,setConfidentiality]=useState("internal"),[value,setValue]=useState(""),[widgetTitle,setWidgetTitle]=useState("شاخص اصلی"),[note,setNote]=useState(""),[published,setPublished]=useState(false),[err,setErr]=useState(""),[busy,setBusy]=useState(false);return <form className="editor-form" onSubmit={async e=>{e.preventDefault();setBusy(true);try{await onSave({title,description,category,confidentiality,published,widgets:[{type:"metric",title:widgetTitle,value,note}]})}catch(e){setErr(e.message)}finally{setBusy(false)}}}><label>عنوان داشبورد</label><input value={title} onChange={e=>setTitle(e.target.value)} required/><label>توضیحات</label><textarea value={description} onChange={e=>setDescription(e.target.value)}/><label>حوزه</label><select value={category} onChange={e=>setCategory(e.target.value)}>{Object.entries(categories).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select><label>سطح دسترسی</label><select value={confidentiality} onChange={e=>setConfidentiality(e.target.value)}><option value="internal">داخلی</option><option value="restricted">محدود</option></select><label>عنوان شاخص</label><input value={widgetTitle} onChange={e=>setWidgetTitle(e.target.value)} required/><label>مقدار شاخص</label><input value={value} onChange={e=>setValue(e.target.value)}/><label>توضیح شاخص</label><input value={note} onChange={e=>setNote(e.target.value)}/><label className="inline-check"><input type="checkbox" checked={published} onChange={e=>setPublished(e.target.checked)}/> انتشار پس از ذخیره</label>{err&&<p className="form-error">{err}</p>}<Button variant="filled" type="submit" loading={busy}>ذخیره داشبورد</Button></form>}
@@ -650,16 +655,17 @@ function ResetPasswordForm({user,onSave}){
  </form>;
 }
 function UserRow({user:u,current,onSave,onPermissionsSave,onDelete,onResetPassword}){
- const [role,setRole]=useState(u.role||"learner"),[canView,setCanView]=useState(!!u.can_view_supply_chain),[canManage,setCanManage]=useState(!!u.can_manage_supply_chain),[roleBusy,setRoleBusy]=useState(false),[permissionBusy,setPermissionBusy]=useState(false),[deleteBusy,setDeleteBusy]=useState(false),[resetBusy,setResetBusy]=useState(false);
- useEffect(()=>{setRole(u.role||"learner");setCanView(!!u.can_view_supply_chain);setCanManage(!!u.can_manage_supply_chain)},[u]);
+ const [role,setRole]=useState(u.role||"learner"),[canView,setCanView]=useState(!!u.can_view_supply_chain),[canManage,setCanManage]=useState(!!u.can_manage_supply_chain),[canUploadPriceIndex,setCanUploadPriceIndex]=useState(!!u.can_upload_price_index),[roleBusy,setRoleBusy]=useState(false),[permissionBusy,setPermissionBusy]=useState(false),[deleteBusy,setDeleteBusy]=useState(false),[resetBusy,setResetBusy]=useState(false);
+ useEffect(()=>{setRole(u.role||"learner");setCanView(!!u.can_view_supply_chain);setCanManage(!!u.can_manage_supply_chain);setCanUploadPriceIndex(!!u.can_upload_price_index)},[u]);
  return <tr>
  <td>{u.display_name||"—"}</td><td dir="ltr">{u.email||"—"}</td>
  <td><select value={role} disabled={u.id===current} onChange={e=>setRole(e.target.value)}><option value="learner">کاربر</option><option value="instructor">نویسنده</option><option value="admin">مدیر</option></select></td>
  <td>{u.email_confirmed_at?"فعال":u.invited_at?"دعوت‌نامه ارسال شده":"در انتظار تأیید"}</td><td>{faDate(u.last_sign_in_at)}</td>
  <td><input aria-label="مجوز مشاهده زنجیره تأمین" type="checkbox" checked={canView} onChange={e=>{setCanView(e.target.checked);if(!e.target.checked)setCanManage(false)}}/></td>
  <td><input aria-label="مجوز مدیریت زنجیره تأمین" type="checkbox" checked={canManage} disabled={!canView} onChange={e=>setCanManage(e.target.checked)}/></td>
+ <td><input aria-label="مجوز بارگذاری لیست قیمت" type="checkbox" checked={canUploadPriceIndex} onChange={e=>setCanUploadPriceIndex(e.target.checked)}/></td>
  <td><Button size="sm" disabled={u.id===current||roleBusy||role===u.role} loading={roleBusy} onClick={async()=>{setRoleBusy(true);try{await onSave(u.id,role)}finally{setRoleBusy(false)}}}>ثبت نقش</Button></td>
- <td><Button size="sm" disabled={permissionBusy||(canView===!!u.can_view_supply_chain&&canManage===!!u.can_manage_supply_chain)} loading={permissionBusy} onClick={async()=>{setPermissionBusy(true);try{await onPermissionsSave(u.id,canView,canManage)}finally{setPermissionBusy(false)}}}>ثبت مجوزها</Button></td>
+ <td><Button size="sm" disabled={permissionBusy||(canView===!!u.can_view_supply_chain&&canManage===!!u.can_manage_supply_chain&&canUploadPriceIndex===!!u.can_upload_price_index)} loading={permissionBusy} onClick={async()=>{setPermissionBusy(true);try{await onPermissionsSave(u.id,canView,canManage,canUploadPriceIndex)}finally{setPermissionBusy(false)}}}>ثبت مجوزها</Button></td>
  <td><div className="actions"><Button size="sm" disabled={resetBusy} loading={resetBusy} onClick={async()=>{setResetBusy(true);try{await onResetPassword(u)}catch(e){window.alert(e.message||"بازنشانی رمز ناموفق بود.")}finally{setResetBusy(false)}}}>ریست رمز</Button><Button size="sm" variant="danger" disabled={u.id===current||deleteBusy} loading={deleteBusy} onClick={async()=>{setDeleteBusy(true);try{await onDelete(u.id,u.email)}catch(e){window.alert(e.message||"حذف کاربر ناموفق بود.")}finally{setDeleteBusy(false)}}}>حذف کاربر</Button></div></td>
  </tr>;
 }
