@@ -102,6 +102,10 @@ function renderModelComparison(){
 }
 async function savePrice(el){if(!isAdmin){toast("ویرایش فقط برای مدیران مجاز است.");await loadAll();return}const amount=num(el.value),id=el.dataset.id,list=el.dataset.list,old=entries.find(e=>e.product_id===id&&e.list_type===list)?.amount??null;if(amount===old)return;if(el.value.trim()!==""&&amount===null){toast("قیمت باید عدد مثبت باشد.");el.value=old??"";return}const {error}=await sb.from("price_entries").upsert({product_id:id,list_type:list,amount,updated_by:user.id,source_batch_id:null},{onConflict:"product_id,list_type"});if(error){toast("ثبت قیمت ناموفق بود: "+error.message);el.value=old??"";return}await loadAll();toast("قیمت ثبت شد و برای کاربران آنلاین همگام‌سازی می‌شود.")}
 
+function batchSourceDate(batch){
+ const fromName=dateFromWorkbookFilename(batch?.file_name||"");
+ return fromName?jalaliToISO(fromName):(batch?.source_date||null);
+}
 let trendChart=null,trendBatches=[];
 function closeProductTrend(){ $("trendModal").classList.remove("open");if(trendChart){trendChart.destroy();trendChart=null;} }
 async function openProductTrend(productId){
@@ -114,7 +118,7 @@ async function openProductTrend(productId){
  trendBatches=batches||[];
  if(!trendBatches.length){$("trendBaseline").innerHTML='<option value="">فایلی ثبت نشده</option>';$("trendSummary").innerHTML='<span class="trend-kpi">هنوز فایل مبنایی بارگذاری نشده است.</span>';$("trendNote").textContent="برای ساخت روند تاریخی، ابتدا فایل Price Panel را با تاریخ واقعی بارگذاری کن.";return;}
  const picker=$("trendBaseline"),previous=picker.value;
- picker.innerHTML=trendBatches.map((b,i)=>'<option value="'+b.id+'">'+isoToJalali(b.source_date)+' · '+esc(b.file_name||("فایل "+(i+1)))+'</option>').join("");
+ picker.innerHTML=trendBatches.map((b,i)=>'<option value="'+b.id+'">'+isoToJalali(batchSourceDate(b)||b.source_date)+' · '+esc(b.file_name||("فایل "+(i+1)))+'</option>').join("");
  picker.value=trendBatches.some(b=>b.id===previous)?previous:trendBatches[0].id;picker.dataset.productId=productId;
  await renderProductTrend(productId);
 }
@@ -124,11 +128,12 @@ async function renderProductTrend(productId){
  if(trendChart){trendChart.destroy();trendChart=null;}
  const [snap,hist,current]=await Promise.all([
   sb.from("price_import_entries").select("batch_id,list_type,amount").eq("product_id",productId).not("amount","is",null),
-  sb.from("price_change_history").select("list_type,new_amount,changed_at").eq("product_id",productId).gte("changed_at",baseline.source_date+"T00:00:00").order("changed_at",{ascending:true}),
+  sb.from("price_change_history").select("list_type,new_amount,changed_at").eq("product_id",productId).gte("changed_at",(batchSourceDate(baseline)||baseline.source_date)+"T00:00:00").order("changed_at",{ascending:true}),
   sb.from("price_entries").select("list_type,amount,updated_at").eq("product_id",productId)
  ]);
  const err=snap.error||hist.error||current.error;if(err){$("trendSummary").textContent="خطا در دریافت تاریخچه: "+err.message;return;}
- const baselineTime=new Date(baseline.uploaded_at||baseline.source_date+"T00:00:00Z").getTime();
+ const baselineDate=batchSourceDate(baseline)||baseline.source_date;
+ const baselineTime=new Date(baselineDate+"T12:00:00+03:30").getTime();
  // Collapse snapshots, manual history and current values into one point per
  // Tehran calendar day and price list. Keep the latest value of that day,
  // while retaining the originating baseline filename in the tooltip.
@@ -143,9 +148,9 @@ async function renderProductTrend(productId){
   else if(candidate.fileName&&!old.fileName)old.fileName=candidate.fileName;
  };
  (snap.data||[]).forEach(x=>{
-  const b=batchMap.get(x.batch_id),time=b?new Date(b.uploaded_at||b.source_date+"T12:00:00Z").getTime():0;
+  const b=batchMap.get(x.batch_id),batchDate=b?(batchSourceDate(b)||b.source_date):null,time=batchDate?new Date(batchDate+"T12:00:00+03:30").getTime():0;
   if(!b||time<baselineTime||x.amount==null)return;
-  addDaily(x.list_type,b.source_date,{sourceTime:time,value:Number(x.amount),fileName:b.file_name||"فایل مبنا",sourceLabel:"Snapshot"});
+  addDaily(x.list_type,batchDate,{sourceTime:time+(new Date(b.uploaded_at||0).getTime()/1e15),value:Number(x.amount),fileName:b.file_name||"فایل مبنا",sourceLabel:"Snapshot"});
  });
  (hist.data||[]).forEach(x=>{
   const time=new Date(x.changed_at).getTime();
@@ -171,8 +176,8 @@ async function renderProductTrend(productId){
  const company=points.company,market=points.market,all=[...company,...market].sort((a,b)=>a.dayKey.localeCompare(b.dayKey));
  if(!all.length){$("trendSummary").innerHTML='<span class="trend-kpi">برای این محصول از فایل مبنا به بعد داده تاریخی ثبت نشده است.</span>';$("trendNote").textContent="برای مشاهده روند، فایل‌های قیمتی متوالی یا تغییرات قیمت این محصول باید ثبت شده باشند.";if(trendChart){trendChart.destroy();trendChart=null;}return;}
  const last=all[all.length-1],change=a=>a.length>1?((a[a.length-1].value/a[0].value)-1)*100:null,fmtPct=v=>v==null?"—":(v>0?"+":"")+v.toFixed(1).replace(".", "٫")+"٪";
- $("trendSummary").innerHTML='<span class="trend-kpi">فایل مبنا: '+isoToJalali(baseline.source_date)+'</span><span class="trend-kpi">نقاط قیمت شرکت: '+fmt(company.length)+'</span><span class="trend-kpi">نقاط قیمت بازار: '+fmt(market.length)+'</span><span class="trend-kpi">آخرین داده: '+isoToJalali(last.dayKey)+'</span><span class="trend-kpi">تغییر شرکت: '+fmtPct(change(company))+'</span><span class="trend-kpi">تغییر بازار: '+fmtPct(change(market))+'</span>';
- $("trendRangeMeta").textContent="از "+isoToJalali(baseline.source_date)+" تا آخرین ثبت موجود";
+ $("trendSummary").innerHTML='<span class="trend-kpi">فایل مبنا: '+isoToJalali(baselineDate)+'</span><span class="trend-kpi">نقاط قیمت شرکت: '+fmt(company.length)+'</span><span class="trend-kpi">نقاط قیمت بازار: '+fmt(market.length)+'</span><span class="trend-kpi">آخرین داده: '+isoToJalali(last.dayKey)+'</span><span class="trend-kpi">تغییر شرکت: '+fmtPct(change(company))+'</span><span class="trend-kpi">تغییر بازار: '+fmtPct(change(market))+'</span>';
+ $("trendRangeMeta").textContent="از "+isoToJalali(baselineDate)+" تا آخرین ثبت موجود";
  // One x-axis category per calendar day, regardless of timestamp/source.
  // Company and market remain separate series (two values on the same date
  // are intentional), while provenance is shown in each point's tooltip.
