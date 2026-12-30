@@ -245,7 +245,7 @@ Deno.serve(async (req) => {
       const { data: profiles, error: profilesError } = await adminClient
         .from("profiles")
         .select(
-          "id, display_name, role, can_view_supply_chain, can_manage_supply_chain",
+          "id, display_name, role, can_view_supply_chain, can_manage_supply_chain, can_upload_price_index",
         );
 
       if (profilesError) throw profilesError;
@@ -268,6 +268,7 @@ Deno.serve(async (req) => {
 
           can_view_supply_chain: p?.can_view_supply_chain ?? false,
           can_manage_supply_chain: p?.can_manage_supply_chain ?? false,
+          can_upload_price_index: p?.can_upload_price_index ?? false,
 
           email_confirmed_at: u.email_confirmed_at ?? null,
           invited_at: u.invited_at ?? null,
@@ -362,6 +363,7 @@ Deno.serve(async (req) => {
 
       const canManageSupplyChain =
         body.can_manage_supply_chain === true;
+      const canUploadPriceIndex = body.can_upload_price_index === true;
 
       if (canManageSupplyChain && !canViewSupplyChain) {
         return jsonResponse({
@@ -458,6 +460,7 @@ Deno.serve(async (req) => {
             role: "learner",
             can_view_supply_chain: canViewSupplyChain,
             can_manage_supply_chain: canManageSupplyChain,
+            can_upload_price_index: canUploadPriceIndex,
           },
           { onConflict: "id" },
         );
@@ -486,6 +489,7 @@ Deno.serve(async (req) => {
         role: "learner",
         can_view_supply_chain: canViewSupplyChain,
         can_manage_supply_chain: canManageSupplyChain,
+        can_upload_price_index: canUploadPriceIndex,
       }, 200, origin);
     }
 
@@ -577,7 +581,34 @@ Deno.serve(async (req) => {
     }
 
     // --------------------------------------------------
-    // 8. CHANGE USER ACADEMY ROLE
+    // 8. UPDATE USER FEATURE PERMISSIONS
+    // --------------------------------------------------
+
+    if (body.action === "set_permissions") {
+      stage = "set_permissions_validation";
+      const targetId = typeof body.user_id === "string" ? body.user_id.trim() : "";
+      const canView = body.can_view_supply_chain === true;
+      const canManage = body.can_manage_supply_chain === true;
+      const canUploadPriceIndex = body.can_upload_price_index === true;
+      if (!targetId) return jsonResponse({ error: "شناسه کاربر معتبر نیست." }, 400, origin);
+      if (canManage && !canView) {
+        return jsonResponse({ error: "مجوز مدیریت پایپ مستلزم مجوز مشاهده است." }, 400, origin);
+      }
+      const { data: target, error: targetError } = await adminClient
+        .from("profiles").select("id").eq("id", targetId).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target) return jsonResponse({ error: "پروفایل کاربر پیدا نشد." }, 404, origin);
+      const { error: updateError } = await adminClient.from("profiles").update({
+        can_view_supply_chain: canView,
+        can_manage_supply_chain: canManage,
+        can_upload_price_index: canUploadPriceIndex,
+      }).eq("id", targetId);
+      if (updateError) throw updateError;
+      return jsonResponse({ success: true, user_id: targetId }, 200, origin);
+    }
+
+    // --------------------------------------------------
+    // 9. CHANGE USER ACADEMY ROLE
     // --------------------------------------------------
 
     if (body.action === "set_role") {
