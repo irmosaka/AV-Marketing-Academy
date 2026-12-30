@@ -75,7 +75,7 @@ function App() {
   const [query,setQuery]=useState(""),[scope,setScope]=useState("all"),[modal,setModal]=useState(null),[toast,setToast]=useState("");
   const [loading,setLoading]=useState(false),[error,setError]=useState("");
   const role=profile?.role||"learner", isAdmin=role==="admin", isStaff=["admin","instructor"].includes(role);
-  const canViewSupplyChain=isAdmin||profile?.can_view_supply_chain===true;
+  const canViewSupplyChain=isAdmin||profile?.can_view_supply_chain===true||profile?.can_manage_supply_chain===true;
   const canManageSupplyChain=isAdmin||profile?.can_manage_supply_chain===true;
   const notify=msg=>{setToast(msg);window.setTimeout(()=>setToast(""),3600)};
   const load=useCallback(async u=>{
