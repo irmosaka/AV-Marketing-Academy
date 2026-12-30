@@ -161,23 +161,27 @@ async function renderProductTrend(productId){
  const points={company:[],market:[]};
  ["company","market"].forEach(k=>{
   points[k]=[...daily[k].values()].map(x=>({
-   // A common midday timestamp aligns both price series on the same date.
-   time:new Date(x.dayKey+"T12:00:00+03:30").getTime(),
-   label:isoToJalali(x.dayKey)+(x.fileName?" · "+x.fileName:" · "+x.sourceLabel),
-   value:x.value
-  })).sort((a,b)=>a.time-b.time);
+   dayKey:x.dayKey,
+   label:isoToJalali(x.dayKey),
+   value:x.value,
+   fileName:x.fileName||null,
+   sourceLabel:x.sourceLabel||"تغییر قیمت"
+  })).sort((a,b)=>a.dayKey.localeCompare(b.dayKey));
  });
- const company=points.company,market=points.market,all=[...company,...market].sort((a,b)=>a.time-b.time);
+ const company=points.company,market=points.market,all=[...company,...market].sort((a,b)=>a.dayKey.localeCompare(b.dayKey));
  if(!all.length){$("trendSummary").innerHTML='<span class="trend-kpi">برای این محصول از فایل مبنا به بعد داده تاریخی ثبت نشده است.</span>';$("trendNote").textContent="برای مشاهده روند، فایل‌های قیمتی متوالی یا تغییرات قیمت این محصول باید ثبت شده باشند.";if(trendChart){trendChart.destroy();trendChart=null;}return;}
  const last=all[all.length-1],change=a=>a.length>1?((a[a.length-1].value/a[0].value)-1)*100:null,fmtPct=v=>v==null?"—":(v>0?"+":"")+v.toFixed(1).replace(".", "٫")+"٪";
- $("trendSummary").innerHTML='<span class="trend-kpi">فایل مبنا: '+isoToJalali(baseline.source_date)+'</span><span class="trend-kpi">نقاط قیمت شرکت: '+fmt(company.length)+'</span><span class="trend-kpi">نقاط قیمت بازار: '+fmt(market.length)+'</span><span class="trend-kpi">آخرین داده: '+new Date(last.time).toLocaleDateString("fa-IR")+'</span><span class="trend-kpi">تغییر شرکت: '+fmtPct(change(company))+'</span><span class="trend-kpi">تغییر بازار: '+fmtPct(change(market))+'</span>';
+ $("trendSummary").innerHTML='<span class="trend-kpi">فایل مبنا: '+isoToJalali(baseline.source_date)+'</span><span class="trend-kpi">نقاط قیمت شرکت: '+fmt(company.length)+'</span><span class="trend-kpi">نقاط قیمت بازار: '+fmt(market.length)+'</span><span class="trend-kpi">آخرین داده: '+isoToJalali(last.dayKey)+'</span><span class="trend-kpi">تغییر شرکت: '+fmtPct(change(company))+'</span><span class="trend-kpi">تغییر بازار: '+fmtPct(change(market))+'</span>';
  $("trendRangeMeta").textContent="از "+isoToJalali(baseline.source_date)+" تا آخرین ثبت موجود";
- const times=[...new Set(all.map(x=>x.time))].sort((a,b)=>a-b),labels=times.map(t=>all.find(x=>x.time===t)?.label||new Date(t).toLocaleDateString("fa-IR"));
- const todayLabel=isoToJalali(new Date().toISOString().slice(0,10));
- if(labels[labels.length-1]!==todayLabel){times.push(Date.now());labels.push(todayLabel+" · امروز (بدون مشاهده تازه)");}
- const dataFor=a=>times.map(t=>{const p=a.find(x=>x.time===t);return p?p.value:null;});
+ // One x-axis category per calendar day, regardless of timestamp/source.
+ // Company and market remain separate series (two values on the same date
+ // are intentional), while provenance is shown in each point's tooltip.
+ const dayKeys=[...new Set(all.map(x=>x.dayKey))].sort();
+ const labels=dayKeys.map(isoToJalali);
+ const dataFor=a=>dayKeys.map(day=>a.find(x=>x.dayKey===day)?.value??null);
+ const pointFor=(series,day)=>series.find(x=>x.dayKey===day);
  if(trendChart)trendChart.destroy();
- trendChart=new Chart($("productTrendChart"),{type:"line",data:{labels,datasets:[{label:"قیمت شرکت (ریال)",data:dataFor(company),borderColor:"#4c8dff",backgroundColor:"#4c8dff22",tension:.25,spanGaps:true,pointRadius:4,pointHoverRadius:7},{label:"قیمت بازار (ریال)",data:dataFor(market),borderColor:"#3dd6c6",backgroundColor:"#3dd6c622",tension:.25,spanGaps:false,pointRadius:4,pointHoverRadius:7}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"nearest",intersect:false},plugins:{legend:{labels:{color:"#d5e3f3",font:{family:"Vazirmatn"}}},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+": "+fmt(ctx.parsed.y)+" ریال"}}},scales:{x:{ticks:{color:"#9aafc8",font:{family:"Vazirmatn"},maxRotation:45},grid:{color:"#263951"}},y:{ticks:{color:"#9aafc8",font:{family:"Vazirmatn"},callback:v=>fmt(v)},grid:{color:"#263951"}}}}});
+ trendChart=new Chart($("productTrendChart"),{type:"line",data:{labels,datasets:[{label:"قیمت شرکت (ریال)",data:dataFor(company),borderColor:"#4c8dff",backgroundColor:"#4c8dff22",tension:.25,spanGaps:true,pointRadius:4,pointHoverRadius:7},{label:"قیمت بازار (ریال)",data:dataFor(market),borderColor:"#3dd6c6",backgroundColor:"#3dd6c622",tension:.25,spanGaps:true,pointRadius:4,pointHoverRadius:7}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{labels:{color:"#d5e3f3",font:{family:"Vazirmatn"}}},tooltip:{callbacks:{label:ctx=>{const p=pointFor(ctx.datasetIndex===0?company:market,dayKeys[ctx.dataIndex]);return ctx.dataset.label+": "+fmt(ctx.parsed.y)+" ریال"+(p?" · "+(p.fileName||p.sourceLabel):"");}}}},scales:{x:{ticks:{color:"#9aafc8",font:{family:"Vazirmatn"},maxRotation:45},grid:{color:"#263951"}},y:{ticks:{color:"#9aafc8",font:{family:"Vazirmatn"},callback:v=>fmt(v)},grid:{color:"#263951"}}}}});
  $("trendNote").textContent="نمودار از Snapshot فایل‌های واردشده و تغییرات دستی ثبت‌شده ساخته شده است. تاریخ‌های بدون داده با قیمت فرضی پر نمی‌شوند؛ نقطه آخر آخرین قیمت ثبت‌شده است و لزوماً قیمت امروز نیست.";
 }
 $("closeTrend").addEventListener("click",closeProductTrend);
