@@ -43,3 +43,16 @@
 .embedded-page .hero{margin-top:8px!important}
 .shipment-scene-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(.95) contrast(1.02)}
 @media(max-width:650px){.top-tools{width:100%;justify-content:space-between}.theme-select{min-width:100px}.head{align-items:flex-start}.head-actions{margin-inline-start:auto}}
+
+[data-theme="light"] .hero{background:radial-gradient(ellipse at 15% 50%,#dceef2,transparent 45%),linear-gradient(115deg,#fff,#edf4f9)!important;border-color:#cbdbe8!important}
+[data-theme="light"] .hero p{color:#5d748b!important}
+[data-theme="light"] .hero-tag{background:#edf4fa!important;color:#365a77!important;border-color:#d0dfeb!important}
+[data-theme="light"] .product{background:#fff!important;border-color:#d4e0ea!important;color:#28445d!important}
+[data-theme="light"] .product b,[data-theme="light"] .product strong{color:#234563!important}
+[data-theme="light"] .badge{background:#e5f0f9!important;color:#2d6592!important}
+[data-theme="light"] .brand small{color:#70869a!important}
+[data-theme="light"] .mark{box-shadow:0 6px 20px #286dd422!important}
+[data-theme="light"] .add-message,[data-theme="light"] .add-panel{color:#29445e!important}
+[data-theme="light"] .selectors{background:#fff!important;border-color:#d5e1eb!important}
+[data-theme="light"] .trend-summary .trend-kpi{background:#edf4fa!important;color:#35546d!important;border-color:#d3e0eb!important}
+[data-theme="light"] .trend-card{background:#fff!important}
