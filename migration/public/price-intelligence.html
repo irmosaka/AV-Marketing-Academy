@@ -129,11 +129,44 @@ async function renderProductTrend(productId){
  ]);
  const err=snap.error||hist.error||current.error;if(err){$("trendSummary").textContent="خطا در دریافت تاریخچه: "+err.message;return;}
  const baselineTime=new Date(baseline.uploaded_at||baseline.source_date+"T00:00:00Z").getTime();
- const batchMap=new Map(trendBatches.map(b=>[b.id,b])),points={company:[],market:[]};
- (snap.data||[]).forEach(x=>{const b=batchMap.get(x.batch_id),time=b?new Date(b.uploaded_at||b.source_date+"T12:00:00Z").getTime():0;if(!b||time<baselineTime||x.amount==null)return;points[x.list_type]?.push({time,label:isoToJalali(b.source_date)+" · "+(b.file_name||"فایل"),value:Number(x.amount)});});
- (hist.data||[]).forEach(x=>{if(x.new_amount!=null&&new Date(x.changed_at).getTime()>=baselineTime)points[x.list_type]?.push({time:new Date(x.changed_at).getTime(),label:new Date(x.changed_at).toLocaleDateString("fa-IR"),value:Number(x.new_amount)});});
- (current.data||[]).forEach(x=>{if(x.amount==null)return;const arr=points[x.list_type]||[],time=new Date(x.updated_at||0).getTime();arr.sort((a,b)=>a.time-b.time);const last=arr[arr.length-1];if(time>=baselineTime&&(!last||time>last.time+60000))arr.push({time,label:"آخرین قیمت ثبت‌شده",value:Number(x.amount)});});
- ["company","market"].forEach(k=>points[k].sort((a,b)=>a.time-b.time));
+ // Collapse snapshots, manual history and current values into one point per
+ // Tehran calendar day and price list. Keep the latest value of that day,
+ // while retaining the originating baseline filename in the tooltip.
+ const batchMap=new Map(trendBatches.map(b=>[b.id,b]));
+ const daily={company:new Map(),market:new Map()};
+ const dayKeyFor=time=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(time));
+ const addDaily=(listType,dayKey,candidate)=>{
+  const bucket=daily[listType];if(!bucket||!dayKey)return;
+  const old=bucket.get(dayKey);
+  const next={...candidate,dayKey,fileName:candidate.fileName||(old&&old.fileName)||null};
+  if(!old||candidate.sourceTime>=old.sourceTime)bucket.set(dayKey,next);
+  else if(candidate.fileName&&!old.fileName)old.fileName=candidate.fileName;
+ };
+ (snap.data||[]).forEach(x=>{
+  const b=batchMap.get(x.batch_id),time=b?new Date(b.uploaded_at||b.source_date+"T12:00:00Z").getTime():0;
+  if(!b||time<baselineTime||x.amount==null)return;
+  addDaily(x.list_type,b.source_date,{sourceTime:time,value:Number(x.amount),fileName:b.file_name||"فایل مبنا",sourceLabel:"Snapshot"});
+ });
+ (hist.data||[]).forEach(x=>{
+  const time=new Date(x.changed_at).getTime();
+  if(x.new_amount==null||time<baselineTime)return;
+  addDaily(x.list_type,dayKeyFor(time),{sourceTime:time,value:Number(x.new_amount),sourceLabel:"تغییر قیمت"});
+ });
+ (current.data||[]).forEach(x=>{
+  if(x.amount==null)return;
+  const time=new Date(x.updated_at||0).getTime();
+  if(time<baselineTime)return;
+  addDaily(x.list_type,dayKeyFor(time),{sourceTime:time,value:Number(x.amount),sourceLabel:"آخرین قیمت ثبت‌شده"});
+ });
+ const points={company:[],market:[]};
+ ["company","market"].forEach(k=>{
+  points[k]=[...daily[k].values()].map(x=>({
+   // A common midday timestamp aligns both price series on the same date.
+   time:new Date(x.dayKey+"T12:00:00+03:30").getTime(),
+   label:isoToJalali(x.dayKey)+(x.fileName?" · "+x.fileName:" · "+x.sourceLabel),
+   value:x.value
+  })).sort((a,b)=>a.time-b.time);
+ });
  const company=points.company,market=points.market,all=[...company,...market].sort((a,b)=>a.time-b.time);
  if(!all.length){$("trendSummary").innerHTML='<span class="trend-kpi">برای این محصول از فایل مبنا به بعد داده تاریخی ثبت نشده است.</span>';$("trendNote").textContent="برای مشاهده روند، فایل‌های قیمتی متوالی یا تغییرات قیمت این محصول باید ثبت شده باشند.";if(trendChart){trendChart.destroy();trendChart=null;}return;}
  const last=all[all.length-1],change=a=>a.length>1?((a[a.length-1].value/a[0].value)-1)*100:null,fmtPct=v=>v==null?"—":(v>0?"+":"")+v.toFixed(1).replace(".", "٫")+"٪";
